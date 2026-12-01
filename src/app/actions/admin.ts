@@ -614,3 +614,134 @@ export async function setNomineeVoteTallyAction(
   return { success: true, newCount: countVal };
 }
 
+/**
+ * Create or update a ticket promo code in event_settings.social_links.promo_codes.
+ */
+export async function savePromoCodeAction(
+  rawCode: string,
+  discountKes: number,
+  description?: string
+): Promise<{ success: boolean; promoCodes?: any[]; error?: string }> {
+  const adminUser = await verifyAdminRole();
+  const adminClient = await createAdminClient();
+
+  const code = rawCode.trim().toUpperCase().replace(/\s+/g, "");
+  if (!code || code.length < 3) {
+    return { success: false, error: "Promo code must be at least 3 characters." };
+  }
+
+  const discount = Math.max(1, Math.floor(Number(discountKes)));
+  if (isNaN(discount)) {
+    return { success: false, error: "Invalid discount amount." };
+  }
+
+  const { data: settings } = await adminClient
+    .from("event_settings")
+    .select("social_links")
+    .eq("id", 1)
+    .maybeSingle();
+
+  const social = (settings?.social_links as Record<string, any>) || {};
+  const existingList: any[] = Array.isArray(social.promo_codes)
+    ? [...social.promo_codes]
+    : [
+        {
+          code: "TUM001",
+          discount_kes: 50,
+          is_active: true,
+          description: "Official TUM001 KES 50 off promo code",
+        },
+      ];
+
+  const idx = existingList.findIndex(
+    (p) => String(p.code || "").trim().toUpperCase() === code
+  );
+  const newItem = {
+    code,
+    discount_kes: discount,
+    is_active: true,
+    description: description?.trim() || `KES ${discount} off ticket order`,
+    created_at: idx >= 0 ? existingList[idx].created_at : new Date().toISOString(),
+  };
+
+  if (idx >= 0) {
+    existingList[idx] = newItem;
+  } else {
+    existingList.push(newItem);
+  }
+
+  const { error } = await adminClient
+    .from("event_settings")
+    .update({
+      social_links: { ...social, promo_codes: existingList },
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", 1);
+
+  if (error) {
+    return { success: false, error: error.message };
+  }
+
+  await adminClient.from("audit_log").insert({
+    actor_id: adminUser.id,
+    action: "SAVE_PROMO_CODE",
+    entity_type: "promo_code",
+    entity_id: code,
+    details: { code, discount_kes: discount, description: newItem.description },
+  });
+
+  revalidatePath("/admin");
+  revalidatePath("/tickets");
+  return { success: true, promoCodes: existingList };
+}
+
+/**
+ * Toggle active status of a promo code.
+ */
+export async function togglePromoCodeAction(
+  rawCode: string,
+  isActive: boolean
+): Promise<{ success: boolean; promoCodes?: any[]; error?: string }> {
+  const adminUser = await verifyAdminRole();
+  const adminClient = await createAdminClient();
+
+  const code = rawCode.trim().toUpperCase();
+  const { data: settings } = await adminClient
+    .from("event_settings")
+    .select("social_links")
+    .eq("id", 1)
+    .maybeSingle();
+
+  const social = (settings?.social_links as Record<string, any>) || {};
+  const existingList: any[] = Array.isArray(social.promo_codes) ? [...social.promo_codes] : [];
+
+  const updatedList = existingList.map((p) =>
+    String(p.code || "").trim().toUpperCase() === code
+      ? { ...p, is_active: isActive }
+      : p
+  );
+
+  const { error } = await adminClient
+    .from("event_settings")
+    .update({
+      social_links: { ...social, promo_codes: updatedList },
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", 1);
+
+  if (error) {
+    return { success: false, error: error.message };
+  }
+
+  await adminClient.from("audit_log").insert({
+    actor_id: adminUser.id,
+    action: isActive ? "ENABLE_PROMO_CODE" : "DISABLE_PROMO_CODE",
+    entity_type: "promo_code",
+    entity_id: code,
+  });
+
+  revalidatePath("/admin");
+  revalidatePath("/tickets");
+  return { success: true, promoCodes: updatedList };
+}
+

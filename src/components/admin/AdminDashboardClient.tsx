@@ -46,6 +46,8 @@ import {
   getAdminOrderTicketsAction,
   voidScriptedVotesAction,
   setNomineeVoteTallyAction,
+  savePromoCodeAction,
+  togglePromoCodeAction,
 } from "@/app/actions/admin";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -70,6 +72,7 @@ interface AdminDashboardClientProps {
   nomineeTallies?: NomineeTallyItem[];
   orders: any[];
   ticketTiers?: any[];
+  promoCodes?: any[];
   suspiciousIps: any[];
   auditLogs: any[];
   totalVotes: number;
@@ -85,6 +88,7 @@ export function AdminDashboardClient({
   nomineeTallies = [],
   orders,
   ticketTiers = [],
+  promoCodes: initialPromoCodes = [],
   suspiciousIps,
   auditLogs,
   totalVotes,
@@ -95,6 +99,10 @@ export function AdminDashboardClient({
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [categoriesList, setCategoriesList] = useState(categories || []);
   const [ordersList, setOrdersList] = useState(orders || []);
+  const [promoList, setPromoList] = useState<any[]>(initialPromoCodes || []);
+  const [newPromoCode, setNewPromoCode] = useState("");
+  const [newPromoDiscount, setNewPromoDiscount] = useState("50");
+  const [isSavingPromo, setIsSavingPromo] = useState(false);
   const [categorySearch, setCategorySearch] = useState("");
   const [selectedGroup, setSelectedGroup] = useState<string>("all");
   const [orderSearch, setOrderSearch] = useState("");
@@ -1425,6 +1433,134 @@ export function AdminDashboardClient({
                 </Button>
               </div>
             )}
+
+            {/* Promo Codes Tracking & Creation */}
+            <div className="p-4 sm:p-5 rounded-2xl border border-white/10 bg-[#0d0d0d] space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-bold text-white uppercase tracking-wider">
+                    Promo Codes &amp; Usage Tracking
+                  </h3>
+                  <p className="text-xs text-white/50 mt-0.5">
+                    Create discount codes and track confirmed redemptions &amp; revenue.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Input
+                    placeholder="Code (e.g. TUM002)"
+                    value={newPromoCode}
+                    onChange={(e) => setNewPromoCode(e.target.value.toUpperCase())}
+                    className="w-36 h-9 bg-white/5 border-white/10 text-white text-xs font-mono uppercase"
+                  />
+                  <Input
+                    type="number"
+                    placeholder="KES off"
+                    value={newPromoDiscount}
+                    onChange={(e) => setNewPromoDiscount(e.target.value)}
+                    className="w-24 h-9 bg-white/5 border-white/10 text-white text-xs font-mono"
+                  />
+                  <Button
+                    size="sm"
+                    disabled={isSavingPromo || !newPromoCode.trim()}
+                    onClick={async () => {
+                      setIsSavingPromo(true);
+                      try {
+                        const res = await savePromoCodeAction(
+                          newPromoCode,
+                          Number(newPromoDiscount) || 50
+                        );
+                        if (res.success && res.promoCodes) {
+                          setPromoList(res.promoCodes);
+                          setNewPromoCode("");
+                          toast.success("Promo code saved!");
+                        } else {
+                          toast.error(res.error || "Failed to save promo code");
+                        }
+                      } finally {
+                        setIsSavingPromo(false);
+                      }
+                    }}
+                    className="h-9 bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs px-3 rounded-xl"
+                  >
+                    {isSavingPromo ? "Saving..." : "Add Code"}
+                  </Button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {promoList.map((p) => {
+                  const codeUpper = String(p.code || "").toUpperCase();
+                  const matchingOrders = (ordersList || []).filter(
+                    (o) =>
+                      typeof o.buyer_phone === "string" &&
+                      o.buyer_phone.toUpperCase() === `PROMO:${codeUpper}`
+                  );
+                  const confirmedUses = matchingOrders.filter((o) => o.status === "confirmed");
+                  const pendingUses = matchingOrders.filter((o) => o.status === "pending");
+                  const revenue = confirmedUses.reduce(
+                    (acc, o) => acc + (Number(o.total_amount_kes) || 0),
+                    0
+                  );
+                  const totalDiscount = confirmedUses.length * (Number(p.discount_kes) || 0);
+
+                  return (
+                    <div
+                      key={codeUpper}
+                      className="p-3.5 rounded-xl bg-white/[0.03] border border-white/10 flex flex-col justify-between gap-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-black text-amber-400 text-sm">
+                            {codeUpper}
+                          </span>
+                          <span className="text-[11px] font-mono text-white/60">
+                            -KES {Number(p.discount_kes || 50).toLocaleString()}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const res = await togglePromoCodeAction(codeUpper, !p.is_active);
+                            if (res.success && res.promoCodes) {
+                              setPromoList(res.promoCodes);
+                              toast.success(`${codeUpper} ${!p.is_active ? "enabled" : "paused"}`);
+                            }
+                          }}
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                            p.is_active
+                              ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                              : "bg-white/10 text-white/40 border border-white/10"
+                          }`}
+                        >
+                          {p.is_active ? "Active" : "Paused"}
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/5 text-[11px] font-mono">
+                        <div>
+                          <div className="text-white/40 text-[9px] uppercase">Confirmed</div>
+                          <div className="text-white font-bold">{confirmedUses.length}</div>
+                        </div>
+                        <div>
+                          <div className="text-white/40 text-[9px] uppercase">Pending</div>
+                          <div className="text-amber-300 font-bold">{pendingUses.length}</div>
+                        </div>
+                        <div>
+                          <div className="text-white/40 text-[9px] uppercase">Revenue</div>
+                          <div className="text-emerald-400 font-bold">
+                            KES {revenue.toLocaleString()}
+                          </div>
+                        </div>
+                      </div>
+                      {totalDiscount > 0 && (
+                        <div className="text-[10px] text-white/40 font-mono">
+                          Total discount given: KES {totalDiscount.toLocaleString()}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
 
             {/* Orders Table */}
             <div className="rounded-2xl border border-white/10 overflow-hidden bg-[#0d0d0d] overflow-x-auto w-full">

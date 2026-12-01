@@ -151,6 +151,31 @@ export async function fulfillOrder(params: FulfillOrderParams): Promise<FulfillO
     console.warn("[Fulfillment] Warning recording payment row:", payErr);
   }
 
+  // 6b. Track confirmed promo code redemption if order used a promo code
+  if (typeof order.buyer_phone === "string" && order.buyer_phone.startsWith("PROMO:")) {
+    const promoCode = order.buyer_phone.slice(6).trim();
+    if (promoCode) {
+      try {
+        await supabase.from("audit_log").insert({
+          action: "PROMO_CODE_REDEEMED",
+          entity_type: "promo_code",
+          entity_id: promoCode,
+          details: {
+            promo_code: promoCode,
+            order_number: order.order_number,
+            order_id: order.id,
+            quantity: order.quantity,
+            amount_paid_kes: order.total_amount_kes,
+            buyer_name: order.buyer_name,
+            buyer_email: order.buyer_email,
+          },
+        });
+      } catch (promoErr) {
+        console.warn("[Fulfillment] Warning recording promo redemption:", promoErr);
+      }
+    }
+  }
+
   // 7. Issue individual tickets with cryptographically signed QR payloads
   const tierName = (order as any).ticket_tiers?.name ?? "General Admission";
   const issuedTickets: Array<{

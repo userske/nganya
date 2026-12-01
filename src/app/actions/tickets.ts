@@ -4,14 +4,34 @@ import { z } from "zod";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { PaystackClient } from "@/lib/payments/paystack";
 import { normalizeEmail } from "@/lib/auth/email";
+import { validatePromoCodeServer } from "@/lib/tickets/promo-codes";
 
 const CheckoutSchema = z.object({
   tierId: z.string().min(1, "Invalid tier selected"),
   quantity: z.number().int().min(1, "Must select at least 1 ticket").max(10, "Maximum 10 tickets per order"),
   buyerName: z.string().trim().min(2, "Name must be at least 2 characters"),
   buyerEmail: z.string().trim().email("Please provide a valid email address"),
-  buyerPhone: z.string().trim().min(9, "Please enter a valid phone number (e.g. 0712345678)"),
+  promoCode: z.string().trim().optional(),
 });
+
+export interface PromoValidationResult {
+  valid: boolean;
+  code?: string;
+  discountKes?: number;
+  error?: string;
+}
+
+export async function validatePromoCodeAction(rawCode: string): Promise<PromoValidationResult> {
+  const res = await validatePromoCodeServer(rawCode);
+  if (!res.valid || !res.promo) {
+    return { valid: false, error: res.error || "Invalid promo code." };
+  }
+  return {
+    valid: true,
+    code: res.promo.code,
+    discountKes: res.promo.discount_kes,
+  };
+}
 
 export interface CheckoutResult {
   success: boolean;
@@ -25,15 +45,29 @@ export async function createTicketCheckoutAction(formData: {
   quantity: number;
   buyerName: string;
   buyerEmail: string;
-  buyerPhone: string;
+  promoCode?: string;
 }): Promise<CheckoutResult> {
   const parsed = CheckoutSchema.safeParse(formData);
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0].message };
   }
 
-  const { tierId, quantity, buyerName, buyerEmail, buyerPhone } = parsed.data;
+  const { tierId, quantity, buyerName, buyerEmail, promoCode } = parsed.data;
   const normalizedEmail = normalizeEmail(buyerEmail);
+
+  // Validate promo code if provided
+  let appliedPromoCode: string | null = null;
+  let discountKes = 0;
+  if (promoCode && promoCode.trim().length > 0) {
+    const promoCheck = await validatePromoCodeServer(promoCode);
+    if (!promoCheck.valid || !promoCheck.promo) {
+      return { success: false, error: promoCheck.error || "Invalid promo code." };
+    }
+    appliedPromoCode = promoCheck.promo.code;
+    discountKes = promoCheck.promo.discount_kes;
+  }
+
+  const trackingPhoneValue = appliedPromoCode ? `PROMO:${appliedPromoCode}` : "N/A";
 
   const supabase = await createClient();
 
@@ -56,23 +90,25 @@ export async function createTicketCheckoutAction(formData: {
   let orderNumber: string | undefined;
   let amountKes: number | undefined;
 
-  // 2. Try atomic reservation via Postgres RPC
-  try {
-    const { data: reservation, error: reserveError } = await supabase.rpc("reserve_tickets", {
-      p_tier_id: tierId,
-      p_quantity: quantity,
-      p_buyer_name: buyerName,
-      p_buyer_email: normalizedEmail,
-      p_buyer_phone: buyerPhone,
-    });
+  // 2. Try atomic reservation via Postgres RPC only when no promo discount is applied
+  if (!appliedPromoCode) {
+    try {
+      const { data: reservation, error: reserveError } = await supabase.rpc("reserve_tickets", {
+        p_tier_id: tierId,
+        p_quantity: quantity,
+        p_buyer_name: buyerName,
+        p_buyer_email: normalizedEmail,
+        p_buyer_phone: trackingPhoneValue,
+      });
 
-    if (!reserveError && reservation) {
-      orderId = (reservation as any).order_id;
-      orderNumber = (reservation as any).order_number;
-      amountKes = Number((reservation as any).amount_kes);
+      if (!reserveError && reservation) {
+        orderId = (reservation as any).order_id;
+        orderNumber = (reservation as any).order_number;
+        amountKes = Number((reservation as any).amount_kes);
+      }
+    } catch {
+      // Fall through to direct insert below
     }
-  } catch {
-    // Fall through to direct insert below
   }
 
   // 3. Fallback: create order directly via admin client (handles unseeded DB / missing RPC)
@@ -128,7 +164,8 @@ export async function createTicketCheckoutAction(formData: {
         );
       }
 
-      amountKes = tierPrice * quantity;
+      const subtotalKes = tierPrice * quantity;
+      amountKes = Math.max(1, subtotalKes - discountKes);
       orderNumber = `CNA-${Math.floor(100000 + Math.random() * 900000)}`;
 
       const { data: newOrder, error: orderErr } = await adminClient
@@ -141,7 +178,7 @@ export async function createTicketCheckoutAction(formData: {
           buyer_name: buyerName,
           buyer_email: normalizedEmail,
           buyer_email_normalized: normalizedEmail,   // ← required NOT NULL column
-          buyer_phone: buyerPhone,
+          buyer_phone: trackingPhoneValue,
           status: "pending",
           reservation_expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
         })
@@ -154,6 +191,27 @@ export async function createTicketCheckoutAction(formData: {
           success: false,
           error: orderErr?.message || "Could not create ticket reservation. Please try again.",
         };
+      }
+
+      if (appliedPromoCode) {
+        await adminClient.from("audit_log").insert({
+          action: "PROMO_CODE_APPLIED",
+          entity_type: "promo_code",
+          entity_id: appliedPromoCode,
+          details: {
+            promo_code: appliedPromoCode,
+            order_number: orderNumber,
+            order_id: newOrder.id,
+            tier_id: tierId,
+            tier_name: tierName,
+            quantity,
+            subtotal_kes: subtotalKes,
+            discount_kes: discountKes,
+            final_amount_kes: amountKes,
+            buyer_name: buyerName,
+            buyer_email: normalizedEmail,
+          },
+        });
       }
 
       orderId = newOrder.id;
@@ -182,6 +240,8 @@ export async function createTicketCheckoutAction(formData: {
       buyer_name: buyerName,
       tier_id: tierId,
       quantity,
+      promo_code: appliedPromoCode,
+      discount_kes: discountKes,
     },
   });
 

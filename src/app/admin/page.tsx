@@ -192,6 +192,17 @@ export default async function AdminPage() {
     .sort((a, b) => b.votes_count - a.votes_count)
     .slice(0, 25);
 
+  const promoCodes = Array.isArray((settings?.social_links as any)?.promo_codes)
+    ? (settings?.social_links as any).promo_codes
+    : [
+        {
+          code: "TUM001",
+          discount_kes: 50,
+          is_active: true,
+          description: "Official TUM001 KES 50 off promo code",
+        },
+      ];
+
   return (
     <div className="min-h-screen bg-black text-white flex flex-col">
       <Navbar />
@@ -203,6 +214,7 @@ export default async function AdminPage() {
           nomineeTallies={nomineeTallies || []}
           orders={orders || []}
           ticketTiers={ticketTiers || []}
+          promoCodes={promoCodes}
           suspiciousIps={suspiciousIps}
           auditLogs={auditLogs || []}
           totalVotes={totalVotes}

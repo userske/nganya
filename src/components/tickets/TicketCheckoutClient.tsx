@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Ticket, ShieldCheck, CreditCard, Smartphone, Loader2, ChevronRight } from "lucide-react";
+import { Check, Ticket, ShieldCheck, CreditCard, Smartphone, Loader2, ChevronRight, Tag, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { createTicketCheckoutAction } from "@/app/actions/tickets";
+import { createTicketCheckoutAction, validatePromoCodeAction } from "@/app/actions/tickets";
 import { toast } from "sonner";
 
 interface TicketTier {
@@ -29,12 +29,50 @@ export function TicketCheckoutClient({ tiers }: TicketCheckoutClientProps) {
   const [quantity, setQuantity] = useState<number>(1);
   const [buyerName, setBuyerName] = useState("");
   const [buyerEmail, setBuyerEmail] = useState("");
-  const [buyerPhone, setBuyerPhone] = useState("");
+  const [promoInput, setPromoInput] = useState("");
+  const [appliedPromo, setAppliedPromo] = useState<{ code: string; discountKes: number } | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [isCheckingPromo, setIsCheckingPromo] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const selectedTier = tiers.find((t) => t.id === selectedTierId) || tiers[0];
-  const totalPriceKes = (selectedTier?.price_kes || 0) * quantity;
+  const subtotalPriceKes = (selectedTier?.price_kes || 0) * quantity;
+  const discountKes = appliedPromo ? appliedPromo.discountKes : 0;
+  const totalPriceKes = Math.max(1, subtotalPriceKes - discountKes);
+
+  const handleApplyPromo = async () => {
+    setPromoError(null);
+    const trimmed = promoInput.trim();
+    if (!trimmed) {
+      setPromoError("Enter a promo code first.");
+      return;
+    }
+    setIsCheckingPromo(true);
+    try {
+      const res = await validatePromoCodeAction(trimmed);
+      if (res.valid && res.code && res.discountKes) {
+        setAppliedPromo({ code: res.code, discountKes: res.discountKes });
+        setPromoInput(res.code);
+        toast.success(`Promo code ${res.code} applied!`, {
+          description: `KES ${res.discountKes.toLocaleString()} off your order.`,
+        });
+      } else {
+        setAppliedPromo(null);
+        setPromoError(res.error || "Invalid promo code.");
+      }
+    } catch {
+      setPromoError("Could not verify promo code. Please try again.");
+    } finally {
+      setIsCheckingPromo(false);
+    }
+  };
+
+  const handleRemovePromo = () => {
+    setAppliedPromo(null);
+    setPromoInput("");
+    setPromoError(null);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,12 +80,13 @@ export function TicketCheckoutClient({ tiers }: TicketCheckoutClientProps) {
     setIsLoading(true);
 
     try {
+      const promoToSend = appliedPromo?.code || (promoInput.trim() ? promoInput.trim() : undefined);
       const res = await createTicketCheckoutAction({
         tierId: selectedTier.id,
         quantity,
         buyerName,
         buyerEmail,
-        buyerPhone,
+        promoCode: promoToSend,
       });
 
       if (res.success && res.checkoutUrl) {
@@ -233,29 +272,71 @@ export function TicketCheckoutClient({ tiers }: TicketCheckoutClientProps) {
               />
             </div>
 
-            {/* Buyer Phone */}
+            {/* Promo Code */}
             <div className="space-y-1.5">
-              <Label htmlFor="buyer-phone" className="text-xs uppercase tracking-wider text-white/60">
-                Phone Number (For M-Pesa prompt)
+              <Label htmlFor="promo-code" className="text-xs uppercase tracking-wider text-white/60">
+                Promo Code (Optional)
               </Label>
-              <Input
-                id="buyer-phone"
-                type="tel"
-                autoComplete="tel"
-                placeholder="e.g. 0712345678"
-                value={buyerPhone}
-                onChange={(e) => setBuyerPhone(e.target.value)}
-                required
-                className="bg-white/5 border-white/10 text-white placeholder:text-white/30 h-11 focus-visible:ring-2 focus-visible:ring-white"
-              />
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1">
+                  <Tag className="w-3.5 h-3.5 text-white/40 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Input
+                    id="promo-code"
+                    placeholder="Enter code (e.g. TUM001)"
+                    value={promoInput}
+                    onChange={(e) => {
+                      setPromoInput(e.target.value.toUpperCase());
+                      if (promoError) setPromoError(null);
+                    }}
+                    disabled={Boolean(appliedPromo)}
+                    className="pl-9 bg-white/5 border-white/10 text-white placeholder:text-white/30 h-11 uppercase font-mono focus-visible:ring-2 focus-visible:ring-white"
+                  />
+                </div>
+                {appliedPromo ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleRemovePromo}
+                    className="h-11 px-3 border-white/20 text-white/80 hover:text-white hover:bg-white/10"
+                    aria-label="Remove promo code"
+                  >
+                    <X className="w-4 h-4" />
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleApplyPromo}
+                    disabled={isCheckingPromo || !promoInput.trim()}
+                    className="h-11 px-4 border-amber-400/40 text-amber-300 hover:text-black hover:bg-amber-400 font-bold text-xs uppercase tracking-wider"
+                  >
+                    {isCheckingPromo ? <Loader2 className="w-4 h-4 animate-spin" /> : "Apply"}
+                  </Button>
+                )}
+              </div>
+              {appliedPromo && (
+                <p className="text-[11px] text-emerald-400 font-medium flex items-center gap-1">
+                  <Check className="w-3.5 h-3.5" />
+                  Code <span className="font-mono font-bold">{appliedPromo.code}</span> applied &mdash; KES {appliedPromo.discountKes.toLocaleString()} off!
+                </p>
+              )}
+              {promoError && (
+                <p className="text-[11px] text-red-400 font-medium">{promoError}</p>
+              )}
             </div>
 
             {/* Order Summary */}
             <div className="mt-6 pt-4 border-t border-white/10 space-y-2 text-xs">
               <div className="flex justify-between text-white/50">
                 <span>{selectedTier.name} &times; {quantity}</span>
-                <span className="font-mono text-white">KES {totalPriceKes.toLocaleString()}</span>
+                <span className="font-mono text-white">KES {subtotalPriceKes.toLocaleString()}</span>
               </div>
+              {appliedPromo && (
+                <div className="flex justify-between text-emerald-400">
+                  <span>Promo ({appliedPromo.code})</span>
+                  <span className="font-mono font-bold">-KES {discountKes.toLocaleString()}</span>
+                </div>
+              )}
               <div className="flex justify-between text-white/50">
                 <span>Service & Processing Fee</span>
                 <span className="font-mono text-white/80">FREE</span>
@@ -271,7 +352,7 @@ export function TicketCheckoutClient({ tiers }: TicketCheckoutClientProps) {
             {/* Submit Button */}
             <Button
               type="submit"
-              disabled={isLoading || !buyerName || !buyerEmail || !buyerPhone}
+              disabled={isLoading || !buyerName || !buyerEmail}
               className="w-full mt-6 bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-bold text-sm h-12 rounded-xl shadow-[0_0_24px_rgba(245,158,11,0.25)] transition-[filter,transform] duration-150 ease-out active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-amber-400"
             >
               {isLoading ? (
