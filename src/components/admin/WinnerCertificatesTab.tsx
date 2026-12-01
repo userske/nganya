@@ -217,6 +217,7 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
             <div class="corner tr">${CORNER_ORNAMENT_SVG}</div>
             <div class="corner bl">${CORNER_ORNAMENT_SVG}</div>
             <div class="corner br">${CORNER_ORNAMENT_SVG}</div>
+            <img src="${siteOrigin}/logo-cna.png" alt="" class="logo-backdrop" />
 
             <div class="header">
               <div class="crest">${CREST_SVG}</div>
@@ -335,6 +336,18 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
     .tr { top: 7mm; right: 7mm; transform: rotate(90deg); }
     .bl { bottom: 7mm; left: 7mm; transform: rotate(-90deg); }
     .br { bottom: 7mm; right: 7mm; transform: rotate(180deg); }
+    .logo-backdrop {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 138mm;
+      height: 138mm;
+      object-fit: contain;
+      opacity: 0.085;
+      pointer-events: none;
+      z-index: 1;
+    }
     .header { position: relative; z-index: 2; text-align: center; }
     .crest { display: flex; justify-content: center; margin-bottom: 4px; }
     .kicker {
@@ -744,6 +757,14 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
                   <div
                     className="absolute bottom-4 right-4 sm:bottom-5 sm:right-5 w-14 h-14 sm:w-20 sm:h-20 rotate-180 pointer-events-none"
                     dangerouslySetInnerHTML={{ __html: CORNER_ORNAMENT_SVG }}
+                  />
+
+                  {/* Official Logo Watermark Backdrop */}
+                  <img
+                    src="/logo-cna.png"
+                    alt=""
+                    aria-hidden="true"
+                    className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 sm:w-[360px] sm:h-[360px] object-contain opacity-[0.085] pointer-events-none select-none z-0"
                   />
 
                   {/* Top Crest & Header */}
