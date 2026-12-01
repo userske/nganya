@@ -20,6 +20,44 @@ interface TicketTier {
   is_active: boolean;
 }
 
+function getTierColorTheme(tierName: string) {
+  const lower = tierName.toLowerCase();
+  if (lower.includes("vvip")) {
+    return {
+      selected: "bg-purple-950/25 border-purple-400 shadow-[0_4px_24px_rgba(192,132,252,0.18)]",
+      unselected: "bg-purple-950/10 border-purple-500/25 hover:border-purple-400/60 hover:bg-purple-950/20",
+      accentText: "text-purple-400",
+      badge: "bg-purple-500/15 text-purple-300 border-purple-500/30",
+      bar: "bg-purple-400",
+    };
+  }
+  if (lower.includes("group")) {
+    return {
+      selected: "bg-emerald-950/25 border-emerald-400 shadow-[0_4px_24px_rgba(52,211,153,0.18)]",
+      unselected: "bg-emerald-950/10 border-emerald-500/25 hover:border-emerald-400/60 hover:bg-emerald-950/20",
+      accentText: "text-emerald-400",
+      badge: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+      bar: "bg-emerald-400",
+    };
+  }
+  if (lower.includes("vip")) {
+    return {
+      selected: "bg-amber-950/25 border-amber-400 shadow-[0_4px_24px_rgba(245,158,11,0.18)]",
+      unselected: "bg-amber-950/10 border-amber-500/25 hover:border-amber-400/60 hover:bg-amber-950/20",
+      accentText: "text-amber-400",
+      badge: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+      bar: "bg-amber-400",
+    };
+  }
+  return {
+    selected: "bg-sky-950/25 border-sky-400 shadow-[0_4px_24px_rgba(56,189,248,0.18)]",
+    unselected: "bg-sky-950/10 border-sky-500/25 hover:border-sky-400/60 hover:bg-sky-950/20",
+    accentText: "text-sky-400",
+    badge: "bg-sky-500/15 text-sky-300 border-sky-500/30",
+    bar: "bg-sky-400",
+  };
+}
+
 interface TicketCheckoutClientProps {
   tiers: TicketTier[];
 }
@@ -130,6 +168,7 @@ export function TicketCheckoutClient({ tiers }: TicketCheckoutClientProps) {
             const isSelected = selectedTierId === tier.id;
             const remaining = Math.max(0, tier.capacity - tier.sold_count);
             const isSoldOut = remaining <= 0;
+            const theme = getTierColorTheme(tier.name);
 
             return (
               <div
@@ -140,23 +179,35 @@ export function TicketCheckoutClient({ tiers }: TicketCheckoutClientProps) {
                 tabIndex={isSoldOut ? -1 : 0}
                 onClick={() => !isSoldOut && setSelectedTierId(tier.id)}
                 onKeyDown={(e) => handleKeyDownTier(e, tier.id, isSoldOut)}
-                className={`relative p-6 rounded-2xl transition-[background-color,border-color,box-shadow,transform] duration-200 ease-out border text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.99] select-none ${
+                className={`relative overflow-hidden p-6 rounded-2xl transition-[background-color,border-color,box-shadow,transform] duration-200 ease-out border text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.99] select-none ${
                   isSoldOut
                     ? "bg-white/[0.01] border-white/5 opacity-40 cursor-not-allowed"
                     : isSelected
-                    ? "bg-amber-950/20 border-amber-400 shadow-[0_4px_24px_rgba(245,158,11,0.15)] cursor-pointer"
-                    : "bg-white/[0.02] border-white/10 hover:border-amber-400/40 hover:bg-white/[0.04] cursor-pointer"
+                    ? `${theme.selected} cursor-pointer`
+                    : `${theme.unselected} cursor-pointer`
                 }`}
               >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+                <div className={`absolute top-0 left-0 bottom-0 w-1.5 ${theme.bar}`} />
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3 pl-2">
                   <div>
-                    <h3 className="text-xl font-bold text-white uppercase tracking-tight">
-                      {tier.name}
-                    </h3>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-xl font-bold text-white uppercase tracking-tight">
+                        {tier.name}
+                      </h3>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${theme.badge}`}>
+                        {tier.name.toLowerCase().includes("vvip")
+                          ? "VVIP"
+                          : tier.name.toLowerCase().includes("group")
+                          ? "Group"
+                          : tier.name.toLowerCase().includes("vip")
+                          ? "VIP"
+                          : "Standard"}
+                      </span>
+                    </div>
                     <p className="text-xs text-white/50 mt-0.5">{tier.description}</p>
                   </div>
                   <div className="text-left sm:text-right">
-                    <span className="text-2xl font-black text-amber-400 font-mono">
+                    <span className={`text-2xl font-black font-mono ${theme.accentText}`}>
                       KES {tier.price_kes.toLocaleString()}
                     </span>
                     <span className="text-xs text-white/40 block">per ticket</span>
@@ -165,10 +216,10 @@ export function TicketCheckoutClient({ tiers }: TicketCheckoutClientProps) {
 
                 {/* Perks List */}
                 {tier.perks && tier.perks.length > 0 && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-4 pt-4 border-t border-white/5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-4 pt-4 border-t border-white/5 pl-2">
                     {tier.perks.map((perk, i) => (
                       <div key={i} className="flex items-center gap-2 text-xs text-white/70">
-                        <Check className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                        <Check className={`w-3.5 h-3.5 shrink-0 ${theme.accentText}`} />
                         <span>{perk}</span>
                       </div>
                     ))}
@@ -176,7 +227,7 @@ export function TicketCheckoutClient({ tiers }: TicketCheckoutClientProps) {
                 )}
 
                 {/* Remaining stock badge */}
-                <div className="mt-4 flex items-center justify-between text-xs">
+                <div className="mt-4 flex items-center justify-between text-xs pl-2">
                   {isSoldOut ? (
                     <Badge variant="outline" className="text-[10px] uppercase border-white/20 text-white/40">
                       Sold Out
@@ -187,7 +238,7 @@ export function TicketCheckoutClient({ tiers }: TicketCheckoutClientProps) {
                     </span>
                   )}
                   {isSelected && (
-                    <span className="text-amber-400 font-semibold text-xs uppercase flex items-center gap-1">
+                    <span className={`font-semibold text-xs uppercase flex items-center gap-1 ${theme.accentText}`}>
                       Selected Tier &check;
                     </span>
                   )}
