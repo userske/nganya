@@ -363,6 +363,11 @@ export function ResultsClientView({ categories, initialCounts, votingClosed = fa
               return votesB - votesA;
             });
 
+            // When voting is closed, only display 1st, 2nd, and 3rd place winners
+            const displayedNominees = votingClosed
+              ? sortedNominees.filter((n) => (counts[n.id] ?? 0) > 0).slice(0, 3)
+              : sortedNominees;
+
             return (
               <div
                 key={category.id}
@@ -405,7 +410,10 @@ export function ResultsClientView({ categories, initialCounts, votingClosed = fa
                     </div>
 
                     <p className="text-xs text-white/50 mt-1">
-                      {category.nominees.length} Nominees &middot; Total Votes:{" "}
+                      {votingClosed
+                        ? `Top ${displayedNominees.length} Winners`
+                        : `${category.nominees.length} Nominees`}{" "}
+                      &middot; Total Votes:{" "}
                       <strong
                         className={`font-mono font-bold ${
                           totalCategoryVotes > 0 ? "text-amber-400 text-sm" : "text-white/40"
@@ -433,7 +441,7 @@ export function ResultsClientView({ categories, initialCounts, votingClosed = fa
 
                 {/* Nominees Ranked List */}
                 <div className="space-y-2.5">
-                  {sortedNominees.map((nominee, rank) => {
+                  {displayedNominees.map((nominee, rank) => {
                     const voteCount = counts[nominee.id] ?? 0;
                     const percentage =
                       totalCategoryVotes > 0
