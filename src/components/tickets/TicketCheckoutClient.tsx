@@ -282,7 +282,7 @@ export function TicketCheckoutClient({ tiers }: TicketCheckoutClientProps) {
                   <Tag className="w-3.5 h-3.5 text-white/40 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <Input
                     id="promo-code"
-                    placeholder="Enter code (e.g. TUM001)"
+                    placeholder="Enter promo code"
                     value={promoInput}
                     onChange={(e) => {
                       setPromoInput(e.target.value.toUpperCase());
