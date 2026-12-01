@@ -1,4 +1,4 @@
-import { Resend } from "resend";
+import QRCode from "qrcode";
 
 interface SendTicketEmailParams {
   buyerName: string;
@@ -98,13 +98,33 @@ export async function sendTicketEmail({
     return { success: true, simulated: true };
   }
 
-  const resend = new Resend(apiKey);
-
   try {
-    // Use hosted HTTPS PNG endpoint for QR images (data: URIs are blocked by Gmail/Outlook)
-    const ticketsWithQr = tickets.map((t) => ({
+    // Generate PNG QR buffers and attach them inline via Content-ID (cid:qr-0, cid:qr-1, ...)
+    // Inline CID attachments are embedded directly in the email MIME body, so Gmail/Outlook
+    // render them reliably without external image proxy or WAF 403 issues.
+    const qrAttachments = await Promise.all(
+      tickets.map(async (t, idx) => {
+        const verifyUrl = `${siteUrl}/verify/${encodeURIComponent(t.ticketCode)}`;
+        const pngBuffer = await QRCode.toBuffer(verifyUrl, {
+          width: 260,
+          margin: 2,
+          color: {
+            dark: "#000000",
+            light: "#ffffff",
+          },
+          errorCorrectionLevel: "M",
+        });
+        return {
+          filename: `ticket-qr-${idx + 1}.png`,
+          content: pngBuffer.toString("base64"),
+          content_id: `qr-${idx}`,
+        };
+      })
+    );
+
+    const ticketsWithQr = tickets.map((t, idx) => ({
       ...t,
-      qrDataUrl: `${siteUrl}/api/tickets/qr?code=${encodeURIComponent(t.ticketCode)}`,
+      qrDataUrl: `cid:qr-${idx}`,
     }));
 
     const ticketCardsHtml = ticketsWithQr
@@ -340,30 +360,41 @@ export async function sendTicketEmail({
 </html>
     `;
 
-    try {
-      const result = await resend.emails.send({
-        from: `Coastal Nganya Awards <${fromEmail}>`,
-        to: [buyerEmail],
-        subject: `Your Ticket${tickets.length > 1 ? "s" : ""} — Coastal Nganya Awards Night [${orderNumber}]`,
-        html: htmlBody,
+    const sendViaResendApi = async (fromAddress: string) => {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: fromAddress,
+          to: [buyerEmail],
+          subject: `Your Ticket${tickets.length > 1 ? "s" : ""} — Coastal Nganya Awards Night [${orderNumber}]`,
+          html: htmlBody,
+          attachments: qrAttachments,
+        }),
       });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json?.message || json?.error || `Resend HTTP ${res.status}`);
+      }
+      return json;
+    };
 
-      console.log("[Email] Ticket email sent to buyer:", result.data?.id);
-      return { success: true, emailId: result.data?.id };
+    try {
+      const result = await sendViaResendApi(`Coastal Nganya Awards <${fromEmail}>`);
+      console.log("[Email] Ticket email sent to buyer:", result?.id);
+      return { success: true, emailId: result?.id };
     } catch (primaryErr: any) {
       const msg = primaryErr?.message || String(primaryErr);
       console.warn("[Email] Primary buyer send error, testing fallback:", msg);
 
       // Fallback if domain unverified
       if (msg.toLowerCase().includes("domain") || msg.toLowerCase().includes("verify")) {
-        const fallback = await resend.emails.send({
-          from: "Coastal Nganya Awards <onboarding@resend.dev>",
-          to: [buyerEmail],
-          subject: `Your Ticket${tickets.length > 1 ? "s" : ""} — Coastal Nganya Awards Night [${orderNumber}]`,
-          html: htmlBody,
-        });
-        console.log("[Email] Buyer ticket sent via onboarding@resend.dev fallback:", fallback.data?.id);
-        return { success: true, emailId: fallback.data?.id, fallbackUsed: true };
+        const fallback = await sendViaResendApi("Coastal Nganya Awards <onboarding@resend.dev>");
+        console.log("[Email] Buyer ticket sent via onboarding@resend.dev fallback:", fallback?.id);
+        return { success: true, emailId: fallback?.id, fallbackUsed: true };
       }
       throw primaryErr;
     }

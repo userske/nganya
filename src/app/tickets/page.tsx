@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { QrCode } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { TicketCheckoutClient } from "@/components/tickets/TicketCheckoutClient";
@@ -65,8 +67,17 @@ export default async function TicketsPage() {
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-28">
         <div className="text-center max-w-3xl mx-auto mb-16">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-white/70 text-xs font-semibold uppercase tracking-widest mb-3">
-            Official Gate Tickets
+          <div className="flex items-center justify-center gap-3 flex-wrap mb-3">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-white/70 text-xs font-semibold uppercase tracking-widest">
+              Official Gate Tickets
+            </div>
+            <Link
+              href="/admin/scan"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/10 border border-amber-400/30 text-amber-300 hover:bg-amber-400/20 text-xs font-semibold uppercase tracking-wider transition-colors"
+            >
+              <QrCode className="w-3.5 h-3.5" />
+              Scan Tickets
+            </Link>
           </div>
           <h1 className="text-3xl sm:text-5xl font-black text-white uppercase tracking-tight mb-4">
             Secure Your Pass

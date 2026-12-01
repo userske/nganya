@@ -1417,11 +1417,19 @@ export function AdminDashboardClient({
                     Dispatch QR code passes to all {confirmedOrders.length} confirmed buyer{confirmedOrders.length !== 1 ? "s" : ""}.
                   </div>
                 </div>
-                <Button
-                  onClick={handleResendAllTickets}
-                  disabled={isResendingAll}
-                  className="shrink-0 bg-amber-400 hover:bg-amber-300 text-black font-bold h-9 px-4 text-xs rounded-xl"
-                >
+                <div className="flex items-center gap-2 shrink-0">
+                  <Link
+                    href="/admin/scan"
+                    className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-amber-400/40 text-amber-300 hover:bg-amber-400/10 text-xs font-bold transition-colors"
+                  >
+                    <QrCode className="w-3.5 h-3.5" />
+                    Gate Scanner
+                  </Link>
+                  <Button
+                    onClick={handleResendAllTickets}
+                    disabled={isResendingAll}
+                    className="shrink-0 bg-amber-400 hover:bg-amber-300 text-black font-bold h-9 px-4 text-xs rounded-xl"
+                  >
                   {isResendingAll ? (
                     <>
                       <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
@@ -1433,7 +1441,8 @@ export function AdminDashboardClient({
                       Resend QR to All Buyers
                     </>
                   )}
-                </Button>
+                  </Button>
+                </div>
               </div>
             )}
 
