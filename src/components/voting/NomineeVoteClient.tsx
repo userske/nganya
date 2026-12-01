@@ -48,6 +48,7 @@ interface NomineeVoteClientProps {
   existingVoteNomineeId?: string | null;
   isAuthenticated: boolean;
   userEmail?: string;
+  votingClosed?: boolean;
 }
 
 export function NomineeVoteClient({
@@ -56,6 +57,7 @@ export function NomineeVoteClient({
   initialCounts,
   existingVoteNomineeId,
   isAuthenticated: initialAuth,
+  votingClosed = false,
 }: NomineeVoteClientProps) {
   const [counts, setCounts] = useState<Record<string, number>>(initialCounts);
   const [selectedNomineeId, setSelectedNomineeId] = useState<string | null>(null);
@@ -70,7 +72,7 @@ export function NomineeVoteClient({
   const [authChecked, setAuthChecked] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
 
-  const isLocked = Boolean(votedNomineeId);
+  const isLocked = Boolean(votedNomineeId) || Boolean(votingClosed);
   const totalCategoryVotes = Object.values(counts).reduce((acc, c) => acc + c, 0);
 
   // ─── EXECUTE VOTE HANDLER ────────────────────────────────────────────────
@@ -426,8 +428,33 @@ export function NomineeVoteClient({
           </div>
         </div>
 
+        {/* Status banner if voting is closed */}
+        {votingClosed && (
+          <div className="mt-6 p-4 sm:p-5 rounded-2xl bg-amber-400/10 border border-amber-400/35 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-amber-200">
+            <div className="flex items-start sm:items-center gap-3">
+              <Lock className="w-5 h-5 text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
+              <div className="text-xs sm:text-sm">
+                <span className="font-bold text-white">Voting is closed for all categories. </span>
+                <span className="text-white/60">
+                  Final results are locked. Check the official 1st, 2nd, and 3rd place winners.
+                </span>
+              </div>
+            </div>
+            <Button
+              asChild
+              size="sm"
+              className="bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs px-4 rounded-xl shrink-0"
+            >
+              <Link href="/results">
+                <Trophy className="w-3.5 h-3.5 mr-1.5" />
+                View Official Winners
+              </Link>
+            </Button>
+          </div>
+        )}
+
         {/* Status banner if already voted */}
-        {isLocked && votedNominee && (
+        {votedNomineeId && votedNominee && (
           <div className="mt-6 p-4 sm:p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-start sm:items-center gap-3 text-emerald-300">
             <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5 sm:mt-0" />
             <div className="flex-1 text-xs sm:text-sm">

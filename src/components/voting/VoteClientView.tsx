@@ -25,6 +25,7 @@ interface VoteClientViewProps {
   initialCategoryVotes?: Record<string, number>; // category_id -> total count
   isAuthenticated: boolean;
   userEmail?: string;
+  votingClosed?: boolean;
 }
 
 export function VoteClientView({
@@ -33,6 +34,7 @@ export function VoteClientView({
   initialCategoryVotes = {},
   isAuthenticated,
   userEmail,
+  votingClosed = false,
 }: VoteClientViewProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedGroup, setSelectedGroup] = useState<string>("All");
@@ -149,10 +151,17 @@ export function VoteClientView({
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 pb-8 border-b border-white/10">
         <div>
           <div className="flex items-center gap-2 mb-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-xs font-semibold uppercase tracking-wider">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              Live Realtime Tally Active
-            </div>
+            {votingClosed ? (
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-400 text-xs font-semibold uppercase tracking-wider">
+                <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                Voting Closed · Results Locked
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-xs font-semibold uppercase tracking-wider">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                Live Realtime Tally Active
+              </div>
+            )}
             {totalPlatformVotes > 0 && (
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-white/70 text-xs font-mono">
                 <TrendingUp className="w-3.5 h-3.5 text-amber-400" />
@@ -162,10 +171,12 @@ export function VoteClientView({
           </div>
 
           <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight uppercase">
-            Cast Your Vote
+            {votingClosed ? "Voting Closed" : "Cast Your Vote"}
           </h1>
           <p className="text-white/50 text-sm sm:text-base mt-2 max-w-xl leading-relaxed">
-            Support your favorite matatus, drivers, and crews. Exactly <strong>one vote per category</strong>. All tallies update in real time.
+            {votingClosed
+              ? "The voting window has officially closed. All tallies are frozen and final winners have been posted."
+              : <>Support your favorite matatus, drivers, and crews. Exactly <strong>one vote per category</strong>. All tallies update in real time.</>}
           </p>
         </div>
 
@@ -178,7 +189,7 @@ export function VoteClientView({
           >
             <Link href="/results">
               <BarChart3 className="w-4 h-4 mr-2 text-amber-400" />
-              Live Leaderboard
+              {votingClosed ? "Official Winners" : "Live Leaderboard"}
             </Link>
           </Button>
 
@@ -199,50 +210,79 @@ export function VoteClientView({
       </div>
 
       {/* Final Round Announcement & Countdown Box */}
-      <div className="relative overflow-hidden p-6 sm:p-7 rounded-2xl bg-gradient-to-r from-amber-950/40 via-black to-amber-950/30 border border-amber-500/40 mb-8 backdrop-blur-md shadow-[0_0_30px_rgba(245,158,11,0.12)]">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-400/50 text-amber-300 text-xs font-black uppercase tracking-wider mb-3">
-              <Flame className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-              Official Final Voting Round
+      {votingClosed ? (
+        <div className="relative overflow-hidden p-6 sm:p-7 rounded-2xl bg-gradient-to-r from-amber-950/40 via-black to-amber-950/30 border border-amber-500/40 mb-8 backdrop-blur-md shadow-[0_0_30px_rgba(245,158,11,0.12)]">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="max-w-2xl">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-400/50 text-amber-300 text-xs font-black uppercase tracking-wider mb-3">
+                <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                Voting Closed · Deadline Reached
+              </div>
+              <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight uppercase">
+                Official Voting Has Ended
+              </h2>
+              <p className="text-neutral-300 text-xs sm:text-sm mt-1.5 leading-relaxed">
+                The voting deadline has passed and all categories are now locked. View the verified 1st, 2nd, and 3rd place winners on the official results page.
+              </p>
             </div>
-            <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight uppercase">
-              Top 4 Head-to-Head Showdown
-            </h2>
-            <p className="text-neutral-300 text-xs sm:text-sm mt-1.5 leading-relaxed">
-              Initial round voting is complete and non-qualifying nominees have been eliminated. Only the <strong className="text-amber-400">Top 4 verified finalists</strong> per category advance to this decisive round. All category votes have been reset to <strong>0</strong> — cast your vote now!
-            </p>
-          </div>
 
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 bg-black/60 border border-amber-500/30 rounded-xl p-3.5 sm:p-4">
-            <div className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-amber-400 font-bold">
-              <Clock className="w-4 h-4 text-amber-400" />
-              Voting Closes:
+            <Button
+              asChild
+              className="bg-amber-400 hover:bg-amber-300 text-black font-bold h-12 px-6 rounded-xl text-sm shrink-0 shadow-lg shadow-amber-400/15"
+            >
+              <Link href="/results">
+                <Trophy className="w-4 h-4 mr-2" />
+                View Official Winners
+              </Link>
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="relative overflow-hidden p-6 sm:p-7 rounded-2xl bg-gradient-to-r from-amber-950/40 via-black to-amber-950/30 border border-amber-500/40 mb-8 backdrop-blur-md shadow-[0_0_30px_rgba(245,158,11,0.12)]">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="max-w-2xl">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-400/50 text-amber-300 text-xs font-black uppercase tracking-wider mb-3">
+                <Flame className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+                Official Final Voting Round
+              </div>
+              <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight uppercase">
+                Top 4 Head-to-Head Showdown
+              </h2>
+              <p className="text-neutral-300 text-xs sm:text-sm mt-1.5 leading-relaxed">
+                Initial round voting is complete and non-qualifying nominees have been eliminated. Only the <strong className="text-amber-400">Top 4 verified finalists</strong> per category advance to this decisive round. All category votes have been reset to <strong>0</strong> — cast your vote now!
+              </p>
             </div>
-            <div className="flex items-center gap-1.5 font-mono text-center">
-              <div className="bg-white/10 px-2 py-1 rounded-lg border border-white/10 min-w-[42px]">
-                <div className="text-base sm:text-lg font-black text-amber-400">{String(countdownTime.days).padStart(2, "0")}</div>
-                <div className="text-[9px] uppercase text-neutral-400 font-sans font-semibold">Days</div>
+
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 bg-black/60 border border-amber-500/30 rounded-xl p-3.5 sm:p-4">
+              <div className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-amber-400 font-bold">
+                <Clock className="w-4 h-4 text-amber-400" />
+                Voting Closes:
               </div>
-              <span className="text-neutral-600 font-bold">:</span>
-              <div className="bg-white/10 px-2 py-1 rounded-lg border border-white/10 min-w-[42px]">
-                <div className="text-base sm:text-lg font-black text-amber-400">{String(countdownTime.hours).padStart(2, "0")}</div>
-                <div className="text-[9px] uppercase text-neutral-400 font-sans font-semibold">Hours</div>
-              </div>
-              <span className="text-neutral-600 font-bold">:</span>
-              <div className="bg-white/10 px-2 py-1 rounded-lg border border-white/10 min-w-[42px]">
-                <div className="text-base sm:text-lg font-black text-amber-400">{String(countdownTime.minutes).padStart(2, "0")}</div>
-                <div className="text-[9px] uppercase text-neutral-400 font-sans font-semibold">Mins</div>
-              </div>
-              <span className="text-neutral-600 font-bold">:</span>
-              <div className="bg-white/10 px-2 py-1 rounded-lg border border-white/10 min-w-[42px]">
-                <div className="text-base sm:text-lg font-black text-amber-400">{String(countdownTime.seconds).padStart(2, "0")}</div>
-                <div className="text-[9px] uppercase text-neutral-400 font-sans font-semibold">Secs</div>
+              <div className="flex items-center gap-1.5 font-mono text-center">
+                <div className="bg-white/10 px-2 py-1 rounded-lg border border-white/10 min-w-[42px]">
+                  <div className="text-base sm:text-lg font-black text-amber-400">{String(countdownTime.days).padStart(2, "0")}</div>
+                  <div className="text-[9px] uppercase text-neutral-400 font-sans font-semibold">Days</div>
+                </div>
+                <span className="text-neutral-600 font-bold">:</span>
+                <div className="bg-white/10 px-2 py-1 rounded-lg border border-white/10 min-w-[42px]">
+                  <div className="text-base sm:text-lg font-black text-amber-400">{String(countdownTime.hours).padStart(2, "0")}</div>
+                  <div className="text-[9px] uppercase text-neutral-400 font-sans font-semibold">Hours</div>
+                </div>
+                <span className="text-neutral-600 font-bold">:</span>
+                <div className="bg-white/10 px-2 py-1 rounded-lg border border-white/10 min-w-[42px]">
+                  <div className="text-base sm:text-lg font-black text-amber-400">{String(countdownTime.minutes).padStart(2, "0")}</div>
+                  <div className="text-[9px] uppercase text-neutral-400 font-sans font-semibold">Mins</div>
+                </div>
+                <span className="text-neutral-600 font-bold">:</span>
+                <div className="bg-white/10 px-2 py-1 rounded-lg border border-white/10 min-w-[42px]">
+                  <div className="text-base sm:text-lg font-black text-amber-400">{String(countdownTime.seconds).padStart(2, "0")}</div>
+                  <div className="text-[9px] uppercase text-neutral-400 font-sans font-semibold">Secs</div>
+                </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Voting Progress Banner */}
       <div className="p-6 rounded-2xl bg-[#0c0c0c] border border-white/10 mb-8 backdrop-blur-md">

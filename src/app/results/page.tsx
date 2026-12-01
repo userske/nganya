@@ -126,19 +126,31 @@ export default async function ResultsPage() {
       });
   }
 
-  // 5. Fetch current authoritative vote counts
+  // 5. Fetch current authoritative vote counts and event settings
   const initialCounts: Record<string, number> = {};
 
-  const { data: dbCounts } = await adminClient
-    .from("vote_counts")
-    .select("nominee_id, count")
-    .limit(1000);
+  const [{ data: dbCounts }, { data: settings }] = await Promise.all([
+    adminClient
+      .from("vote_counts")
+      .select("nominee_id, count")
+      .limit(1000),
+    adminClient
+      .from("event_settings")
+      .select("results_frozen, voting_closes_at")
+      .eq("id", 1)
+      .maybeSingle(),
+  ]);
 
   if (dbCounts && Array.isArray(dbCounts) && dbCounts.length > 0) {
     for (const c of dbCounts as any[]) {
       initialCounts[c.nominee_id] = Number(c.count);
     }
   }
+
+  const votingClosed = Boolean(
+    settings?.results_frozen ||
+      (settings?.voting_closes_at && new Date() > new Date(settings.voting_closes_at))
+  );
 
   return (
     <div className="min-h-screen bg-black text-white flex flex-col justify-between">
@@ -148,6 +160,7 @@ export default async function ResultsPage() {
         <ResultsClientView
           categories={categories}
           initialCounts={initialCounts}
+          votingClosed={votingClosed}
         />
       </main>
 

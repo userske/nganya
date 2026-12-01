@@ -121,6 +121,18 @@ export default async function VotePage() {
     }
   }
 
+  // 4. Check if voting is closed / results frozen
+  const { data: settings } = await adminClient
+    .from("event_settings")
+    .select("results_frozen, voting_closes_at")
+    .eq("id", 1)
+    .maybeSingle();
+
+  const votingClosed = Boolean(
+    settings?.results_frozen ||
+      (settings?.voting_closes_at && new Date() > new Date(settings.voting_closes_at))
+  );
+
   return (
     <div className="min-h-screen bg-black text-white flex flex-col justify-between">
       <Navbar />
@@ -132,6 +144,7 @@ export default async function VotePage() {
           initialCategoryVotes={categoryVotesMap}
           isAuthenticated={Boolean(user)}
           userEmail={user?.email}
+          votingClosed={votingClosed}
         />
       </main>
 

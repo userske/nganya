@@ -27,14 +27,15 @@ interface CategoryData {
 interface ResultsClientViewProps {
   categories: CategoryData[];
   initialCounts: Record<string, number>; // nominee_id -> count
+  votingClosed?: boolean;
 }
 
-export function ResultsClientView({ categories, initialCounts }: ResultsClientViewProps) {
+export function ResultsClientView({ categories, initialCounts, votingClosed = false }: ResultsClientViewProps) {
   const [counts, setCounts] = useState<Record<string, number>>(initialCounts);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedGroup, setSelectedGroup] = useState<string>("All");
   const [sortBy, setSortBy] = useState<"votes" | "order">("votes");
-  const [onlyWithVotes, setOnlyWithVotes] = useState<boolean>(false);
+  const [onlyWithVotes, setOnlyWithVotes] = useState<boolean>(votingClosed);
 
   // Groups
   const groups = useMemo(() => {
@@ -167,16 +168,24 @@ export function ResultsClientView({ categories, initialCounts }: ResultsClientVi
       ───────────────────────────────────────────────────────────── */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-white/10">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-xs font-semibold uppercase tracking-widest mb-3">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            Live Realtime Leaderboard
-          </div>
+          {votingClosed ? (
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-400 text-xs font-semibold uppercase tracking-widest mb-3">
+              <Trophy className="w-3.5 h-3.5 text-amber-400" />
+              Official Final Results · Voting Closed
+            </div>
+          ) : (
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-xs font-semibold uppercase tracking-widest mb-3">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              Live Realtime Leaderboard
+            </div>
+          )}
           <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight uppercase">
-            Awards Leaderboard
+            {votingClosed ? "Official Winners & Podium" : "Awards Leaderboard"}
           </h1>
           <p className="text-white/50 text-xs sm:text-sm mt-2 max-w-xl leading-relaxed">
-            Realtime verified tallies updating live as votes are confirmed. Public, transparent,
-            and direct across {categories.length} award categories ({activeCategoriesCount} active races).
+            {votingClosed
+              ? `Voting has officially closed. Verified 1st, 2nd, and 3rd place winners across all ${activeCategoriesCount} contested award categories.`
+              : `Realtime verified tallies updating live as votes are confirmed. Public, transparent, and direct across ${categories.length} award categories (${activeCategoriesCount} active races).`}
           </p>
         </div>
 
@@ -191,15 +200,17 @@ export function ResultsClientView({ categories, initialCounts }: ResultsClientVi
             </div>
           </div>
 
-          <Button
-            asChild
-            className="bg-amber-400 hover:bg-amber-300 text-black font-bold h-12 px-5 rounded-xl focus-visible:ring-2 focus-visible:ring-amber-400 text-sm shadow-lg shadow-amber-400/10"
-          >
-            <Link href="/vote">
-              <Vote className="w-4 h-4 mr-2" />
-              Cast Your Vote
-            </Link>
-          </Button>
+          {!votingClosed && (
+            <Button
+              asChild
+              className="bg-amber-400 hover:bg-amber-300 text-black font-bold h-12 px-5 rounded-xl focus-visible:ring-2 focus-visible:ring-amber-400 text-sm shadow-lg shadow-amber-400/10"
+            >
+              <Link href="/vote">
+                <Vote className="w-4 h-4 mr-2" />
+                Cast Your Vote
+              </Link>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -368,8 +379,17 @@ export function ResultsClientView({ categories, initialCounts }: ResultsClientVi
                       )}
                       {totalCategoryVotes > 0 && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400/10 border border-amber-400/30 text-amber-400 text-[10px] font-bold font-mono">
-                          <Flame className="w-3 h-3 fill-amber-400" />
-                          Live Race
+                          {votingClosed ? (
+                            <>
+                              <Trophy className="w-3 h-3 text-amber-400" />
+                              Official Podium
+                            </>
+                          ) : (
+                            <>
+                              <Flame className="w-3 h-3 fill-amber-400" />
+                              Live Race
+                            </>
+                          )}
                         </span>
                       )}
                     </div>
@@ -386,17 +406,19 @@ export function ResultsClientView({ categories, initialCounts }: ResultsClientVi
                     </p>
                   </div>
 
-                  <Button
-                    asChild
-                    size="sm"
-                    variant="outline"
-                    className="border-white/20 hover:border-amber-400/50 hover:text-amber-300 text-white text-xs hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-amber-400 h-9 px-3.5 rounded-xl shrink-0"
-                  >
-                    <Link href={`/vote/${category.slug}`}>
-                      Vote in this Category
-                      <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
-                    </Link>
-                  </Button>
+                  {!votingClosed && (
+                    <Button
+                      asChild
+                      size="sm"
+                      variant="outline"
+                      className="border-white/20 hover:border-amber-400/50 hover:text-amber-300 text-white text-xs hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-amber-400 h-9 px-3.5 rounded-xl shrink-0"
+                    >
+                      <Link href={`/vote/${category.slug}`}>
+                        Vote in this Category
+                        <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
+                      </Link>
+                    </Button>
+                  )}
                 </div>
 
                 {/* Nominees Ranked List */}
@@ -443,9 +465,26 @@ export function ResultsClientView({ categories, initialCounts }: ResultsClientVi
                             </div>
 
                             <div className="min-w-0">
-                              <span className="font-bold text-white text-sm sm:text-base truncate block">
-                                {nominee.name}
-                              </span>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-bold text-white text-sm sm:text-base truncate">
+                                  {nominee.name}
+                                </span>
+                                {votingClosed && isFirst && (
+                                  <span className="px-2 py-0.5 rounded-md bg-amber-400/20 border border-amber-400/50 text-amber-300 text-[10px] font-black uppercase tracking-wider">
+                                    1st · Winner
+                                  </span>
+                                )}
+                                {votingClosed && isSecond && (
+                                  <span className="px-2 py-0.5 rounded-md bg-slate-300/15 border border-slate-300/30 text-slate-200 text-[10px] font-bold uppercase tracking-wider">
+                                    2nd Place
+                                  </span>
+                                )}
+                                {votingClosed && isThird && (
+                                  <span className="px-2 py-0.5 rounded-md bg-amber-700/25 border border-amber-700/50 text-amber-200 text-[10px] font-bold uppercase tracking-wider">
+                                    3rd Place
+                                  </span>
+                                )}
+                              </div>
                               {nominee.subtitle && (
                                 <span className="text-xs text-white/50 font-mono block truncate">
                                   {nominee.subtitle}
