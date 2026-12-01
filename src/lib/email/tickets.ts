@@ -1,4 +1,3 @@
-import QRCode from "qrcode";
 import { Resend } from "resend";
 
 interface SendTicketEmailParams {
@@ -10,19 +9,6 @@ interface SendTicketEmailParams {
     tierName: string;
     qrPayload: string;
   }>;
-}
-
-/** Generates a QR data-URL (base64 PNG) for embedding inline in email */
-async function generateQrDataUrl(payload: string): Promise<string> {
-  return QRCode.toDataURL(payload, {
-    width: 260,
-    margin: 2,
-    color: {
-      dark: "#000000",
-      light: "#ffffff",
-    },
-    errorCorrectionLevel: "M",
-  });
 }
 
 function buildTicketCard(
@@ -115,15 +101,11 @@ export async function sendTicketEmail({
   const resend = new Resend(apiKey);
 
   try {
-    // Generate QR data-URLs for all tickets in parallel
-    const ticketsWithQr = await Promise.all(
-      tickets.map(async (t) => ({
-        ...t,
-        qrDataUrl: await generateQrDataUrl(
-          `${siteUrl}/verify/${encodeURIComponent(t.ticketCode)}`
-        ),
-      }))
-    );
+    // Use hosted HTTPS PNG endpoint for QR images (data: URIs are blocked by Gmail/Outlook)
+    const ticketsWithQr = tickets.map((t) => ({
+      ...t,
+      qrDataUrl: `${siteUrl}/api/tickets/qr?code=${encodeURIComponent(t.ticketCode)}`,
+    }));
 
     const ticketCardsHtml = ticketsWithQr
       .map((t, i) => buildTicketCard(t, i, buyerName))

@@ -53,9 +53,12 @@ export async function processDoorCheckinAction(qrRaw: string): Promise<CheckinRe
     };
   }
 
-  // 2. Determine ticket code from signed QR payload or direct code
+  // 2. Determine ticket code from verify URL, signed QR payload, or direct code
   let ticketCode = cleanInput;
-  if (cleanInput.includes(".")) {
+  const verifyUrlMatch = cleanInput.match(/\/verify\/([^/?#]+)/i);
+  if (verifyUrlMatch?.[1]) {
+    ticketCode = decodeURIComponent(verifyUrlMatch[1]).trim();
+  } else if (cleanInput.includes(".")) {
     const payload = verifySignedQrPayload(cleanInput);
     if (!payload) {
       return {
