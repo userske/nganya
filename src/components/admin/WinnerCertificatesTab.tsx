@@ -2,10 +2,11 @@
 
 import { useState, useMemo, useEffect } from "react";
 import QRCode from "qrcode";
-import { Award, Printer, Search, X, Eye, Loader2 } from "lucide-react";
+import { Award, Printer, Search, X, Eye, Loader2, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { downloadCertificatesPdf } from "@/lib/certificates/pdf-export";
 import type { NomineeTallyItem } from "./AdminDashboardClient";
 
 export interface WinnerCertificateItem {
@@ -105,6 +106,7 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
   const [previewItems, setPreviewItems] = useState<WinnerCertificateItem[] | null>(null);
   const [qrMap, setQrMap] = useState<Record<string, string>>({});
   const [isGeneratingQr, setIsGeneratingQr] = useState(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
 
   const siteOrigin =
     typeof window !== "undefined" ? window.location.origin : "https://coastalnganyaawards.com";
@@ -198,6 +200,16 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
       active = false;
     };
   }, [previewItems]);
+
+  const handleDownloadPdf = async () => {
+    if (!previewItems || previewItems.length === 0) return;
+    setIsDownloadingPdf(true);
+    try {
+      await downloadCertificatesPdf(previewItems, qrMap, siteOrigin);
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
 
   const handlePrintCertificates = () => {
     if (!previewItems || previewItems.length === 0) return;
@@ -694,9 +706,27 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <Button
-                onClick={handlePrintCertificates}
-                disabled={isGeneratingQr}
+                onClick={handleDownloadPdf}
+                disabled={isGeneratingQr || isDownloadingPdf}
                 className="bg-amber-400 hover:bg-amber-300 text-black font-bold h-10 px-4 text-xs rounded-xl"
+              >
+                {isDownloadingPdf ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Building PDF...
+                  </>
+                ) : (
+                  <>
+                    <Download className="w-4 h-4 mr-2" />
+                    Download PDF
+                  </>
+                )}
+              </Button>
+              <Button
+                onClick={handlePrintCertificates}
+                disabled={isGeneratingQr || isDownloadingPdf}
+                variant="outline"
+                className="border-white/20 text-white hover:bg-white/10 font-bold h-10 px-4 text-xs rounded-xl"
               >
                 {isGeneratingQr ? (
                   <>
@@ -706,7 +736,7 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
                 ) : (
                   <>
                     <Printer className="w-4 h-4 mr-2" />
-                    Download / Print PDF
+                    Print
                   </>
                 )}
               </Button>
