@@ -39,13 +39,25 @@ export async function processDoorCheckinAction(qrRaw: string): Promise<CheckinRe
     };
   }
 
-  const { data: profile } = await supabase
+  const adminClient = await createAdminClient();
+
+  const adminEmails = [
+    "info@coastalnganyaawards.com",
+    "usersessionsio@gmail.com",
+    ...(process.env.ADMIN_EMAIL
+      ? process.env.ADMIN_EMAIL.split(",").map((e: string) => e.trim().toLowerCase())
+      : []),
+  ];
+  const userEmail = (user.email || "").toLowerCase().trim();
+  const isEmailAdmin = adminEmails.includes(userEmail);
+
+  const { data: profile } = await adminClient
     .from("profiles")
     .select("role")
     .eq("id", user.id)
-    .single();
+    .maybeSingle();
 
-  if (!profile || (profile.role !== "staff" && profile.role !== "admin")) {
+  if (!isEmailAdmin && (!profile || (profile.role !== "staff" && profile.role !== "admin"))) {
     return {
       success: false,
       status: "NOT_FOUND",
@@ -71,8 +83,6 @@ export async function processDoorCheckinAction(qrRaw: string): Promise<CheckinRe
   }
 
   // 3. Process check-in atomically using admin client
-  const adminClient = await createAdminClient();
-
   const { data: ticket, error: ticketError } = await adminClient
     .from("tickets")
     .select("id, ticket_code, buyer_name, status, checked_in_at, ticket_tiers(name)")
@@ -80,13 +90,6 @@ export async function processDoorCheckinAction(qrRaw: string): Promise<CheckinRe
     .maybeSingle();
 
   if (ticketError || !ticket) {
-    await adminClient.from("checkins").insert({
-      ticket_id: null,
-      staff_id: user.id,
-      is_successful: false,
-      failure_reason: "TICKET_NOT_FOUND",
-    });
-
     return {
       success: false,
       status: "NOT_FOUND",

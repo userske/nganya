@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Scanner } from "@yudiel/react-qr-scanner";
-import { Camera, CheckCircle2, XCircle, Loader2, ShieldCheck, Keyboard } from "lucide-react";
+import { Camera, CheckCircle2, XCircle, Loader2, ShieldCheck, Keyboard, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { processDoorCheckinAction } from "@/app/actions/checkin";
@@ -20,14 +20,23 @@ export function DoorScannerClient() {
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [cameraActive, setCameraActive] = useState(true);
+  const [cameraError, setCameraError] = useState<string | null>(null);
   const [manualCode, setManualCode] = useState("");
   const [scanHistory, setScanHistory] = useState<ScanResult[]>([]);
+  const lastScanRef = useRef<{ value: string; time: number }>({ value: "", time: 0 });
 
   const handleScan = async (detectedCodes: any[]) => {
     if (!detectedCodes || detectedCodes.length === 0 || isProcessing) return;
 
     const rawValue = detectedCodes[0]?.rawValue;
     if (!rawValue) return;
+
+    // Prevent immediate double-scan of the exact same QR within 3.5 seconds
+    const now = Date.now();
+    if (lastScanRef.current.value === rawValue && now - lastScanRef.current.time < 3500) {
+      return;
+    }
+    lastScanRef.current = { value: rawValue, time: now };
 
     await processTicketCode(rawValue);
   };
@@ -85,14 +94,39 @@ export function DoorScannerClient() {
         {/* Camera / Visual Viewfinder */}
         <div className="md:col-span-7 space-y-4">
           <div className="relative rounded-3xl overflow-hidden bg-black border-2 border-white/10 shadow-2xl min-h-[340px] flex items-center justify-center">
-            {cameraActive ? (
+            {cameraActive && !cameraError ? (
               <Scanner
                 onScan={handleScan}
-                onError={(error) => console.log("Scanner error:", error)}
+                onError={(error: any) => {
+                  const msg =
+                    error?.name === "NotAllowedError"
+                      ? "Camera permission denied. Please allow camera access in your browser settings, or use Manual Code Entry below."
+                      : error?.name === "NotFoundError"
+                      ? "No camera detected on this device. Use Manual Code Entry below."
+                      : error?.message || "Unable to access camera. Try reloading or use Manual Code Entry below.";
+                  setCameraError(msg);
+                }}
+                constraints={{ facingMode: "environment" }}
+                scanDelay={800}
                 styles={{
-                  container: { width: "100%", height: "100%" },
+                  container: { width: "100%", height: "100%", minHeight: "340px" },
+                  video: { width: "100%", height: "100%", objectFit: "cover" },
                 }}
               />
+            ) : cameraError ? (
+              <div className="p-8 text-center text-white/60 max-w-sm space-y-3">
+                <AlertTriangle className="w-10 h-10 mx-auto text-amber-400" />
+                <p className="text-xs sm:text-sm leading-relaxed">{cameraError}</p>
+                <Button
+                  onClick={() => {
+                    setCameraError(null);
+                    setCameraActive(true);
+                  }}
+                  className="bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs"
+                >
+                  Retry Camera
+                </Button>
+              </div>
             ) : (
               <div className="p-8 text-center text-white/40">
                 <Camera className="w-12 h-12 mx-auto mb-3 text-white/30" />
@@ -157,11 +191,17 @@ export function DoorScannerClient() {
             <div
               className={`p-6 rounded-3xl border-2 text-center transition-[background-color,border-color,box-shadow] duration-200 ease-out ${
                 scanResult.success
-                  ? "bg-white/[0.06] border-white shadow-2xl"
-                  : "bg-white/[0.03] border-white/30 shadow-2xl"
+                  ? "bg-emerald-500/10 border-emerald-500/60 shadow-2xl"
+                  : "bg-rose-500/10 border-rose-500/60 shadow-2xl"
               }`}
             >
-              <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4 bg-white/10 text-white">
+              <div
+                className={`w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4 ${
+                  scanResult.success
+                    ? "bg-emerald-500/20 text-emerald-400"
+                    : "bg-rose-500/20 text-rose-400"
+                }`}
+              >
                 {scanResult.success ? (
                   <CheckCircle2 className="w-10 h-10" />
                 ) : (
@@ -169,7 +209,11 @@ export function DoorScannerClient() {
                 )}
               </div>
 
-              <div className="text-xl font-black uppercase tracking-tight mb-1 text-white">
+              <div
+                className={`text-xl font-black uppercase tracking-tight mb-1 ${
+                  scanResult.success ? "text-emerald-400" : "text-rose-400"
+                }`}
+              >
                 {scanResult.success ? "ACCESS GRANTED" : "ENTRY REJECTED"}
               </div>
 
