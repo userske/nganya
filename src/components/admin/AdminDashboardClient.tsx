@@ -72,6 +72,7 @@ interface AdminDashboardClientProps {
   nomineeTallies?: NomineeTallyItem[];
   orders: any[];
   ticketTiers?: any[];
+  issuedTickets?: any[];
   promoCodes?: any[];
   suspiciousIps: any[];
   auditLogs: any[];
@@ -88,6 +89,7 @@ export function AdminDashboardClient({
   nomineeTallies = [],
   orders,
   ticketTiers = [],
+  issuedTickets = [],
   promoCodes: initialPromoCodes = [],
   suspiciousIps,
   auditLogs,
@@ -106,6 +108,7 @@ export function AdminDashboardClient({
   const [categorySearch, setCategorySearch] = useState("");
   const [selectedGroup, setSelectedGroup] = useState<string>("all");
   const [orderSearch, setOrderSearch] = useState("");
+  const [ticketSearch, setTicketSearch] = useState("");
   const [orderStatusFilter, setOrderStatusFilter] = useState<string>("all");
   const [isSeeding, setIsSeeding] = useState(false);
   const [syncingOrderId, setSyncingOrderId] = useState<string | null>(null);
@@ -1687,6 +1690,100 @@ export function AdminDashboardClient({
                 </tbody>
               </table>
             </div>
+
+            {/* Gate Check-Ins & Issued Tickets Audit (Single-use QR & Scan Timestamps) */}
+            <div className="p-4 sm:p-5 rounded-2xl border border-white/10 bg-[#0d0d0d] space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-bold text-white uppercase tracking-wider">
+                    Issued Tickets &amp; Gate Scan Timestamps ({issuedTickets.length})
+                  </h3>
+                  <p className="text-xs text-white/50 mt-0.5">
+                    Single-use QR enforcement. Once scanned at the gate, tickets expire immediately and record the exact scan timestamp.
+                  </p>
+                </div>
+                <Input
+                  placeholder="Search ticket code, buyer, or order..."
+                  value={ticketSearch}
+                  onChange={(e) => setTicketSearch(e.target.value)}
+                  className="sm:w-64 h-9 bg-white/5 border-white/10 text-white text-xs"
+                />
+              </div>
+
+              <div className="rounded-xl border border-white/10 overflow-x-auto">
+                <table className="w-full text-left text-xs font-mono min-w-[760px]">
+                  <thead className="bg-white/5 border-b border-white/10 text-white/50 uppercase tracking-wider">
+                    <tr>
+                      <th className="p-3">Ticket Code</th>
+                      <th className="p-3">Order Ref</th>
+                      <th className="p-3">Holder</th>
+                      <th className="p-3">Tier</th>
+                      <th className="p-3">QR Status</th>
+                      <th className="p-3">Scanned / Used At (EAT)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5">
+                    {(() => {
+                      const q = ticketSearch.trim().toLowerCase();
+                      const filtered = issuedTickets.filter((t) => {
+                        if (!q) return true;
+                        return (
+                          (t.ticket_code || "").toLowerCase().includes(q) ||
+                          (t.buyer_name || "").toLowerCase().includes(q) ||
+                          (t.buyer_email || "").toLowerCase().includes(q) ||
+                          ((t as any).orders?.order_number || "").toLowerCase().includes(q)
+                        );
+                      });
+                      if (filtered.length === 0) {
+                        return (
+                          <tr>
+                            <td colSpan={6} className="p-6 text-center text-white/40 font-sans">
+                              No issued tickets match your search.
+                            </td>
+                          </tr>
+                        );
+                      }
+                      return filtered.map((t) => {
+                        const isUsed = t.status === "used" || Boolean(t.checked_in_at);
+                        return (
+                          <tr key={t.id} className="hover:bg-white/[0.02]">
+                            <td className="p-3 font-bold text-amber-400">{t.ticket_code}</td>
+                            <td className="p-3 text-white/70">{(t as any).orders?.order_number || "—"}</td>
+                            <td className="p-3 text-white font-sans">
+                              <div>{t.buyer_name}</div>
+                              <div className="text-[10px] text-white/40 font-mono">{t.buyer_email}</div>
+                            </td>
+                            <td className="p-3 text-white/70">{(t as any).ticket_tiers?.name || "Regular"}</td>
+                            <td className="p-3">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] uppercase font-bold ${
+                                  isUsed
+                                    ? "bg-rose-500/15 text-rose-400 border border-rose-500/30"
+                                    : t.status === "void"
+                                    ? "bg-white/10 text-white/40 border border-white/10"
+                                    : "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                                }`}
+                              >
+                                {isUsed ? "USED / EXPIRED" : t.status === "void" ? "VOID" : "VALID"}
+                              </span>
+                            </td>
+                            <td className="p-3 text-white/70">
+                              {t.checked_in_at
+                                ? new Date(t.checked_in_at).toLocaleString("en-KE", {
+                                    timeZone: "Africa/Nairobi",
+                                    dateStyle: "medium",
+                                    timeStyle: "medium",
+                                  })
+                                : "Not scanned yet"}
+                            </td>
+                          </tr>
+                        );
+                      });
+                    })()}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         )}
 
@@ -1973,6 +2070,20 @@ export function AdminDashboardClient({
                             </div>
                             <div>
                               <strong className="text-white print:text-black">Order:</strong> {viewingOrder.order_number}
+                            </div>
+                            <div>
+                              <strong className="text-white print:text-black">Status:</strong>{" "}
+                              {t.status === "used" || t.checked_in_at
+                                ? `USED / EXPIRED (${
+                                    t.checked_in_at
+                                      ? new Date(t.checked_in_at).toLocaleString("en-KE", {
+                                          timeZone: "Africa/Nairobi",
+                                          dateStyle: "short",
+                                          timeStyle: "short",
+                                        })
+                                      : "Scanned"
+                                  })`
+                                : "VALID (Single-use)"}
                             </div>
                           </div>
                         </div>

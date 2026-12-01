@@ -120,7 +120,11 @@ export async function processDoorCheckinAction(qrRaw: string): Promise<CheckinRe
     });
 
     const timeStr = ticket.checked_in_at
-      ? new Date(ticket.checked_in_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      ? new Date(ticket.checked_in_at).toLocaleString("en-KE", {
+          timeZone: "Africa/Nairobi",
+          dateStyle: "medium",
+          timeStyle: "short",
+        })
       : "earlier";
 
     return {
@@ -129,20 +133,41 @@ export async function processDoorCheckinAction(qrRaw: string): Promise<CheckinRe
       ticketCode: ticket.ticket_code,
       buyerName: ticket.buyer_name,
       previousScannedAt: ticket.checked_in_at,
-      message: `ALREADY USED: This ticket was already checked in at ${timeStr}. Second entry denied.`,
+      message: `ALREADY USED: This ticket was already checked in at ${timeStr} EAT. Second entry denied.`,
     };
   }
 
-  // Atomically mark as checked in
+  // Atomically mark as checked in (single-use enforcement: only succeeds if still valid & unscanned)
   const now = new Date().toISOString();
-  await adminClient
+  const { data: claimedTicket, error: claimErr } = await adminClient
     .from("tickets")
     .update({
       status: "used",
       checked_in_at: now,
       checked_in_by: user.id,
     })
-    .eq("id", ticket.id);
+    .eq("id", ticket.id)
+    .eq("status", "valid")
+    .is("checked_in_at", null)
+    .select("id")
+    .maybeSingle();
+
+  if (claimErr || !claimedTicket) {
+    await adminClient.from("checkins").insert({
+      ticket_id: ticket.id,
+      staff_id: user.id,
+      is_successful: false,
+      failure_reason: "ALREADY_USED_RACE",
+    });
+
+    return {
+      success: false,
+      status: "ALREADY_USED",
+      ticketCode: ticket.ticket_code,
+      buyerName: ticket.buyer_name,
+      message: "ALREADY USED: This ticket was just scanned at another gate. Second entry denied.",
+    };
+  }
 
   await adminClient.from("checkins").insert({
     ticket_id: ticket.id,

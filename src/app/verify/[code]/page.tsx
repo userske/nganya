@@ -26,6 +26,7 @@ interface TicketRecord {
   tier_name: string;
   order_number: string;
   created_at: string;
+  checked_in_at: string | null;
   qr_payload: string;
 }
 
@@ -49,6 +50,7 @@ export default async function VerifyTicketPage({ params }: VerifyPageProps) {
         buyer_name,
         qr_payload,
         created_at,
+        checked_in_at,
         ticket_tiers ( name ),
         orders ( order_number )
       `
@@ -64,6 +66,7 @@ export default async function VerifyTicketPage({ params }: VerifyPageProps) {
         tier_name: (ticket as any).ticket_tiers?.name ?? "General Admission",
         order_number: (ticket as any).orders?.order_number ?? "—",
         created_at: ticket.created_at,
+        checked_in_at: ticket.checked_in_at ?? null,
         qr_payload: ticket.qr_payload,
       };
 
@@ -183,7 +186,18 @@ function UsedCard({ ticket }: { ticket: TicketRecord }) {
           <InfoRow label="Ticket Code" value={ticket.ticket_code} mono />
           <InfoRow label="Holder" value={ticket.buyer_name} />
           <InfoRow label="Tier" value={ticket.tier_name} />
-          <InfoRow label="Status" value="USED / SCANNED" accent />
+          <InfoRow label="Status" value="USED / EXPIRED" accent />
+          {ticket.checked_in_at && (
+            <InfoRow
+              label="Scanned At"
+              value={new Date(ticket.checked_in_at).toLocaleString("en-KE", {
+                timeZone: "Africa/Nairobi",
+                dateStyle: "medium",
+                timeStyle: "short",
+              }) + " EAT"}
+              mono
+            />
+          )}
         </div>
         <p className="text-sm text-white/40 leading-relaxed">
           If you believe this is an error, contact{" "}

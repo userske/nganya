@@ -448,6 +448,9 @@ export async function resendAllConfirmedTicketsAction(): Promise<{
         failedCount++;
         errors.push(`${order.order_number} (${order.buyer_email}): ${result.error}`);
       }
+
+      // Respect Resend rate limits (2 req/sec) during bulk dispatch
+      await new Promise((resolve) => setTimeout(resolve, 600));
     } catch (err: any) {
       failedCount++;
       errors.push(`${order.order_number}: ${err?.message || "Unknown error"}`);
@@ -525,7 +528,7 @@ export async function getAdminOrderTicketsAction(orderNumber: string): Promise<{
 
   const { data: tickets, error: ticketsErr } = await adminClient
     .from('tickets')
-    .select('id, ticket_code, status, qr_payload, created_at, buyer_name')
+    .select('id, ticket_code, status, qr_payload, created_at, checked_in_at, buyer_name')
     .eq('order_id', order.id);
 
   if (ticketsErr) {

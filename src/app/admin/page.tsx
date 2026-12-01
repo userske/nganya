@@ -114,11 +114,17 @@ export default async function AdminPage() {
     console.error("[Admin] Orders fetch error:", ordersError.message);
   }
 
-  // 4. Ticket Tiers
+  // 4. Ticket Tiers & Issued Tickets (with scan timestamps)
   const { data: ticketTiers } = await adminClient
     .from("ticket_tiers")
     .select("*")
     .order("sort_order", { ascending: true });
+
+  const { data: issuedTickets } = await adminClient
+    .from("tickets")
+    .select("id, ticket_code, buyer_name, buyer_email, status, checked_in_at, created_at, ticket_tiers(name), orders(order_number)")
+    .order("created_at", { ascending: false })
+    .limit(500);
 
   // 5. Total Votes & Finalist Tallies
   const { data: counts } = await adminClient
@@ -214,6 +220,7 @@ export default async function AdminPage() {
           nomineeTallies={nomineeTallies || []}
           orders={orders || []}
           ticketTiers={ticketTiers || []}
+          issuedTickets={issuedTickets || []}
           promoCodes={promoCodes}
           suspiciousIps={suspiciousIps}
           auditLogs={auditLogs || []}
