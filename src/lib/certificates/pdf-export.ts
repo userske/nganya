@@ -165,8 +165,8 @@ async function renderCertificateToJpegBytes(
   // 3. Logo watermark backdrop
   if (logoImg) {
     ctx.save();
-    ctx.globalAlpha = 0.085;
-    const size = 960;
+    ctx.globalAlpha = 0.18;
+    const size = 1020;
     ctx.drawImage(logoImg, (CANVAS_W - size) / 2, (CANVAS_H - size) / 2, size, size);
     ctx.restore();
   }

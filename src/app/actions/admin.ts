@@ -748,3 +748,167 @@ export async function togglePromoCodeAction(
   return { success: true, promoCodes: updatedList };
 }
 
+/**
+ * Manually generate & issue confirmed tickets directly from the Admin Dashboard.
+ * Supports complimentary (KES 0) or standard tier pricing, single-use QR generation,
+ * optional immediate email dispatch, and full audit logging.
+ */
+export async function issueManualTicketsAction(input: {
+  tierId: string;
+  quantity: number;
+  buyerName: string;
+  buyerEmail: string;
+  note?: string;
+  isComplimentary?: boolean;
+  sendEmail?: boolean;
+}): Promise<{
+  success: boolean;
+  order?: any;
+  tickets?: any[];
+  emailSent?: boolean;
+  error?: string;
+}> {
+  const adminUser = await verifyAdminRole();
+  const adminClient = await createAdminClient();
+
+  const buyerName = (input.buyerName || "").trim();
+  const buyerEmail = (input.buyerEmail || "").trim().toLowerCase();
+  const quantity = Math.min(20, Math.max(1, Math.floor(Number(input.quantity) || 1)));
+
+  if (buyerName.length < 2) {
+    return { success: false, error: "Buyer name must be at least 2 characters." };
+  }
+  if (!buyerEmail || !buyerEmail.includes("@")) {
+    return { success: false, error: "Please provide a valid buyer email address." };
+  }
+
+  const { data: tier } = await adminClient
+    .from("ticket_tiers")
+    .select("id, name, price_kes, sold_count")
+    .eq("id", input.tierId)
+    .maybeSingle();
+
+  if (!tier) {
+    return { success: false, error: "Selected ticket tier not found." };
+  }
+
+  const orderNumber = `CNA-MAN-${Math.floor(100000 + Math.random() * 900000)}`;
+  const totalAmountKes = input.isComplimentary ? 0 : Number(tier.price_kes) * quantity;
+  const noteLabel = input.note?.trim()
+    ? `MANUAL:${input.note.trim().slice(0, 40)}`
+    : input.isComplimentary
+    ? "MANUAL:COMP"
+    : "MANUAL:ADMIN";
+
+  const { data: newOrder, error: orderErr } = await adminClient
+    .from("orders")
+    .insert({
+      order_number: orderNumber,
+      tier_id: tier.id,
+      quantity,
+      total_amount_kes: totalAmountKes,
+      buyer_name: buyerName,
+      buyer_email: buyerEmail,
+      buyer_email_normalized: buyerEmail,
+      buyer_phone: noteLabel,
+      status: "confirmed",
+      reservation_expires_at: new Date().toISOString(),
+    })
+    .select("id, order_number, buyer_name, buyer_email, buyer_phone, quantity, total_amount_kes, status, created_at, tier_id")
+    .single();
+
+  if (orderErr || !newOrder) {
+    return { success: false, error: orderErr?.message || "Failed to create manual order." };
+  }
+
+  const { generateSignedQrPayload } = await import("@/lib/security/ticket-crypto");
+  const { sendTicketEmail } = await import("@/lib/email/tickets");
+
+  const createdTickets: any[] = [];
+  const emailTicketParams: Array<{ ticketCode: string; tierName: string; qrPayload: string }> = [];
+
+  for (let i = 0; i < quantity; i++) {
+    const ticketCode = `CNA-TKT-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+    const qrPayload = generateSignedQrPayload({
+      code: ticketCode,
+      orderNumber,
+      tierName: tier.name,
+      buyerName,
+      issuedAt: Date.now(),
+    });
+
+    const { data: ticketRow, error: tErr } = await adminClient
+      .from("tickets")
+      .insert({
+        ticket_code: ticketCode,
+        order_id: newOrder.id,
+        tier_id: tier.id,
+        buyer_name: buyerName,
+        buyer_email: buyerEmail,
+        buyer_phone: noteLabel,
+        status: "valid",
+        qr_payload: qrPayload,
+      })
+      .select("id, ticket_code, buyer_name, buyer_email, status, checked_in_at, created_at")
+      .single();
+
+    if (!tErr && ticketRow) {
+      createdTickets.push({
+        ...ticketRow,
+        ticket_tiers: { name: tier.name },
+        orders: { order_number: orderNumber },
+      });
+      emailTicketParams.push({
+        ticketCode,
+        tierName: tier.name,
+        qrPayload,
+      });
+    }
+  }
+
+  // Update tier sold_count
+  await adminClient
+    .from("ticket_tiers")
+    .update({ sold_count: (Number(tier.sold_count) || 0) + quantity })
+    .eq("id", tier.id);
+
+  let emailSent = false;
+  if (input.sendEmail !== false && emailTicketParams.length > 0) {
+    const mailRes = await sendTicketEmail({
+      buyerName,
+      buyerEmail,
+      orderNumber,
+      tickets: emailTicketParams,
+    });
+    emailSent = Boolean(mailRes?.success);
+  }
+
+  await adminClient.from("audit_log").insert({
+    actor_id: adminUser.id,
+    action: "ADMIN_ISSUE_MANUAL_TICKETS",
+    entity_type: "order",
+    entity_id: orderNumber,
+    details: {
+      tier_name: tier.name,
+      quantity,
+      buyer_name: buyerName,
+      buyer_email: buyerEmail,
+      total_amount_kes: totalAmountKes,
+      note: noteLabel,
+      email_sent: emailSent,
+      ticket_codes: emailTicketParams.map((t) => t.ticketCode),
+    },
+  });
+
+  revalidatePath("/admin");
+  revalidatePath("/tickets");
+  revalidatePath("/my-account");
+
+  return {
+    success: true,
+    order: { ...newOrder, ticket_tiers: { name: tier.name } },
+    tickets: createdTickets,
+    emailSent,
+  };
+}
+

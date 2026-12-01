@@ -353,10 +353,10 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
       top: 50%;
       left: 50%;
       transform: translate(-50%, -50%);
-      width: 138mm;
-      height: 138mm;
+      width: 145mm;
+      height: 145mm;
       object-fit: contain;
-      opacity: 0.085;
+      opacity: 0.18;
       pointer-events: none;
       z-index: 1;
     }
@@ -794,7 +794,7 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
                     src="/logo-cna.png"
                     alt=""
                     aria-hidden="true"
-                    className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 sm:w-[360px] sm:h-[360px] object-contain opacity-[0.085] pointer-events-none select-none z-0"
+                    className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 sm:w-[380px] sm:h-[380px] object-contain opacity-[0.18] pointer-events-none select-none z-0"
                   />
 
                   {/* Top Crest & Header */}

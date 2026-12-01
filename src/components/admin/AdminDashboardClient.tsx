@@ -50,6 +50,7 @@ import {
   setNomineeVoteTallyAction,
   savePromoCodeAction,
   togglePromoCodeAction,
+  issueManualTicketsAction,
 } from "@/app/actions/admin";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -103,6 +104,15 @@ export function AdminDashboardClient({
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [categoriesList, setCategoriesList] = useState(categories || []);
   const [ordersList, setOrdersList] = useState(orders || []);
+  const [issuedTicketsList, setIssuedTicketsList] = useState<any[]>(issuedTickets || []);
+  const [manualTierId, setManualTierId] = useState<string>(ticketTiers?.[0]?.id || "");
+  const [manualQty, setManualQty] = useState<string>("1");
+  const [manualName, setManualName] = useState("");
+  const [manualEmail, setManualEmail] = useState("");
+  const [manualNote, setManualNote] = useState("");
+  const [manualComp, setManualComp] = useState(false);
+  const [manualSendEmail, setManualSendEmail] = useState(true);
+  const [isIssuingManual, setIsIssuingManual] = useState(false);
   const [promoList, setPromoList] = useState<any[]>(initialPromoCodes || []);
   const [newPromoCode, setNewPromoCode] = useState("");
   const [newPromoDiscount, setNewPromoDiscount] = useState("50");
@@ -1453,6 +1463,140 @@ export function AdminDashboardClient({
               </div>
             )}
 
+            {/* Manual Ticket Generator */}
+            <div className="p-4 sm:p-5 rounded-2xl border border-amber-400/25 bg-[#0d0d0d] space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                    <Plus className="w-4 h-4 text-amber-400" />
+                    Manual Ticket Generator
+                  </h3>
+                  <p className="text-xs text-white/50 mt-0.5">
+                    Issue single-use QR tickets manually for cash buyers, VIPs, or complimentary passes.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <Input
+                  placeholder="Buyer Full Name"
+                  value={manualName}
+                  onChange={(e) => setManualName(e.target.value)}
+                  className="h-10 bg-white/5 border-white/10 text-white text-xs"
+                />
+                <Input
+                  type="email"
+                  placeholder="Buyer Email"
+                  value={manualEmail}
+                  onChange={(e) => setManualEmail(e.target.value)}
+                  className="h-10 bg-white/5 border-white/10 text-white text-xs"
+                />
+                <select
+                  value={manualTierId}
+                  onChange={(e) => setManualTierId(e.target.value)}
+                  aria-label="Ticket Tier"
+                  className="h-10 rounded-md bg-white/5 border border-white/10 text-white text-xs px-3"
+                >
+                  {(ticketTiers || []).map((t) => (
+                    <option key={t.id} value={t.id} className="bg-black text-white">
+                      {t.name} (KES {Number(t.price_kes).toLocaleString()})
+                    </option>
+                  ))}
+                </select>
+                <Input
+                  type="number"
+                  min={1}
+                  max={20}
+                  placeholder="Qty"
+                  value={manualQty}
+                  onChange={(e) => setManualQty(e.target.value)}
+                  className="h-10 bg-white/5 border-white/10 text-white text-xs font-mono"
+                />
+                <Input
+                  placeholder="Note (e.g. Cash / VIP Comp)"
+                  value={manualNote}
+                  onChange={(e) => setManualNote(e.target.value)}
+                  className="h-10 bg-white/5 border-white/10 text-white text-xs"
+                />
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                <div className="flex flex-wrap items-center gap-5 text-xs text-white/70">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={manualComp}
+                      onChange={(e) => setManualComp(e.target.checked)}
+                      className="accent-amber-400"
+                    />
+                    Complimentary (KES 0)
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={manualSendEmail}
+                      onChange={(e) => setManualSendEmail(e.target.checked)}
+                      className="accent-amber-400"
+                    />
+                    Email QR ticket(s) immediately
+                  </label>
+                </div>
+
+                <Button
+                  disabled={isIssuingManual || !manualName.trim() || !manualEmail.trim() || !manualTierId}
+                  onClick={async () => {
+                    setIsIssuingManual(true);
+                    try {
+                      const res = await issueManualTicketsAction({
+                        tierId: manualTierId,
+                        quantity: Number(manualQty) || 1,
+                        buyerName: manualName,
+                        buyerEmail: manualEmail,
+                        note: manualNote,
+                        isComplimentary: manualComp,
+                        sendEmail: manualSendEmail,
+                      });
+                      if (res.success && res.order) {
+                        setOrdersList((prev) => [res.order, ...prev]);
+                        if (res.tickets && res.tickets.length > 0) {
+                          setIssuedTicketsList((prev) => [...res.tickets!, ...prev]);
+                        }
+                        toast.success(
+                          `Issued ${res.tickets?.length || 1} ticket(s) [${res.order.order_number}]`,
+                          {
+                            description: res.emailSent
+                              ? `QR pass emailed to ${res.order.buyer_email}`
+                              : "Created in database — click View Pass / PDF to print.",
+                          }
+                        );
+                        setManualName("");
+                        setManualEmail("");
+                        setManualNote("");
+                        setManualQty("1");
+                      } else {
+                        toast.error(res.error || "Failed to generate tickets");
+                      }
+                    } finally {
+                      setIsIssuingManual(false);
+                    }
+                  }}
+                  className="bg-amber-400 hover:bg-amber-300 text-black font-bold h-10 px-5 text-xs rounded-xl shrink-0"
+                >
+                  {isIssuingManual ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                      Generating...
+                    </>
+                  ) : (
+                    <>
+                      <Ticket className="w-3.5 h-3.5 mr-1.5" />
+                      Generate Tickets
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+
             {/* Promo Codes Tracking & Creation */}
             <div className="p-4 sm:p-5 rounded-2xl border border-white/10 bg-[#0d0d0d] space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1712,7 +1856,7 @@ export function AdminDashboardClient({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-                    Issued Tickets &amp; Gate Scan Timestamps ({issuedTickets.length})
+                    Issued Tickets &amp; Gate Scan Timestamps ({issuedTicketsList.length})
                   </h3>
                   <p className="text-xs text-white/50 mt-0.5">
                     Single-use QR enforcement. Once scanned at the gate, tickets expire immediately and record the exact scan timestamp.
@@ -1741,7 +1885,7 @@ export function AdminDashboardClient({
                   <tbody className="divide-y divide-white/5">
                     {(() => {
                       const q = ticketSearch.trim().toLowerCase();
-                      const filtered = issuedTickets.filter((t) => {
+                      const filtered = issuedTicketsList.filter((t) => {
                         if (!q) return true;
                         return (
                           (t.ticket_code || "").toLowerCase().includes(q) ||
