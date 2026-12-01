@@ -6,14 +6,13 @@ import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { FinalRoundBanner } from "@/components/layout/FinalRoundBanner";
 
 const navLinks = [
   { href: "/#about", label: "About" },
   { href: "/#gallery", label: "Gallery" },
   { href: "/#sponsors", label: "Sponsors" },
-  { href: "/vote", label: "Vote" },
   { href: "/results", label: "Results" },
+  { href: "/tickets", label: "Tickets" },
   { href: "/my-account", label: "My Account" },
   { href: "/contact", label: "Contact" },
 ];
@@ -55,7 +54,6 @@ export function Navbar() {
             : "bg-black/40 backdrop-blur-md"
         )}
       >
-        <FinalRoundBanner />
         <nav aria-label="Main Navigation" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16 lg:h-20">
             {/* Logo */}
@@ -94,10 +92,10 @@ export function Navbar() {
             {/* CTA */}
             <div className="hidden lg:flex items-center gap-3">
               <Link
-                href="/vote"
+                href="/results"
                 className="px-4 py-2 text-sm font-medium text-white/70 hover:text-white border border-white/20 hover:border-white/40 rounded-lg transition-[color,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
-                Vote Now
+                Official Results
               </Link>
               <Link
                 href="/tickets"
@@ -157,10 +155,10 @@ export function Navbar() {
                 ))}
                 <div className="flex flex-col gap-3 pt-4 border-t border-white/10">
                   <Link
-                    href="/vote"
+                    href="/results"
                     className="w-full px-4 py-3 text-sm font-medium text-white text-center border border-white/20 rounded-xl hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   >
-                    Vote Now
+                    Official Results
                   </Link>
                   <Link
                     href="/tickets"

@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { NomineeVoteClient } from "@/components/voting/NomineeVoteClient";
@@ -35,6 +35,19 @@ export default async function CategoryVotePage({ params }: PageProps) {
   const { categorySlug } = await params;
   const supabase = await createClient();
   const adminClient = await createAdminClient();
+
+  const { data: earlySettings } = await adminClient
+    .from("event_settings")
+    .select("results_frozen, voting_closes_at")
+    .eq("id", 1)
+    .maybeSingle();
+
+  if (
+    earlySettings?.results_frozen ||
+    (earlySettings?.voting_closes_at && new Date() > new Date(earlySettings.voting_closes_at))
+  ) {
+    redirect("/results");
+  }
 
   // 1. Fetch category from database using adminClient to bypass RLS issues
   let { data: catDb } = (await adminClient

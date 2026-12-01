@@ -200,10 +200,10 @@ export function HeroSection({ eventData }: HeroSectionProps) {
             </Link>
           )}
           <Link
-            href="/vote"
+            href="/results"
             className="inline-flex items-center justify-center gap-2 px-8 py-4 border border-white/25 text-white font-medium text-base rounded-xl hover:bg-white/5 hover:border-white/40 active:scale-[0.97] transition-[background-color,border-color,transform] duration-150 backdrop-blur-sm"
           >
-            Vote Now
+            View Official Results
           </Link>
         </motion.div>
       </div>

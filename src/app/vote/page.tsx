@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { VoteClientView } from "@/components/voting/VoteClientView";
@@ -16,6 +17,19 @@ function slugToUuid(slug: string): string {
 export default async function VotePage() {
   const supabase = await createClient();
   const adminClient = await createAdminClient();
+
+  const { data: earlySettings } = await adminClient
+    .from("event_settings")
+    .select("results_frozen, voting_closes_at")
+    .eq("id", 1)
+    .maybeSingle();
+
+  if (
+    earlySettings?.results_frozen ||
+    (earlySettings?.voting_closes_at && new Date() > new Date(earlySettings.voting_closes_at))
+  ) {
+    redirect("/results");
+  }
 
   // 1. Fetch active categories from database (without nested aggregate query)
   let { data: dbCategories, error: catError } = await adminClient

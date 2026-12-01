@@ -200,7 +200,17 @@ export function ResultsClientView({ categories, initialCounts, votingClosed = fa
             </div>
           </div>
 
-          {!votingClosed && (
+          {votingClosed ? (
+            <Button
+              asChild
+              className="bg-amber-400 hover:bg-amber-300 text-black font-bold h-12 px-5 rounded-xl focus-visible:ring-2 focus-visible:ring-amber-400 text-sm shadow-lg shadow-amber-400/10"
+            >
+              <Link href="/tickets">
+                Buy Gala Tickets
+                <ArrowRight className="w-4 h-4 ml-2" />
+              </Link>
+            </Button>
+          ) : (
             <Button
               asChild
               className="bg-amber-400 hover:bg-amber-300 text-black font-bold h-12 px-5 rounded-xl focus-visible:ring-2 focus-visible:ring-amber-400 text-sm shadow-lg shadow-amber-400/10"

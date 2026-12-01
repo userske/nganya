@@ -29,7 +29,7 @@ export function CTASection() {
             </h2>
 
             <p className="text-white/40 text-base sm:text-lg max-w-2xl mx-auto mb-10 leading-relaxed">
-              Grab your digital ticket via instant guest checkout on M-Pesa or Card, or verify your email in 10 seconds to back your favourite matatu and crew with live verified votes.
+              Grab your digital ticket via instant guest checkout on M-Pesa or Card, and celebrate the official 2026 category winners live at Mamba Village.
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-5">
@@ -40,10 +40,10 @@ export function CTASection() {
                 Buy Tickets
               </Link>
               <Link
-                href="/vote"
+                href="/results"
                 className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-8 py-4 border border-white/20 text-white font-medium text-base rounded-xl hover:bg-white/5 hover:border-white/35 active:scale-[0.97] transition-[background-color,border-color,transform] duration-150"
               >
-                Vote in 62 Categories
+                View Official Winners
                 <span aria-hidden className="text-white/40">→</span>
               </Link>
             </div>
@@ -52,9 +52,9 @@ export function CTASection() {
             <div className="mt-10 pt-8 border-t border-white/8 flex flex-wrap items-center justify-center gap-6 sm:gap-10 text-xs text-white/30 font-mono tracking-wide">
               <span>Instant M-Pesa & Card Delivery</span>
               <span className="hidden sm:block text-white/15">·</span>
-              <span>One Person = One Vote Guarantee</span>
+              <span>Official 2026 Winners Posted</span>
               <span className="hidden sm:block text-white/15">·</span>
-              <span>Live Realtime Leaderboard</span>
+              <span>Verified QR Gate Passes</span>
             </div>
           </div>
         </motion.div>

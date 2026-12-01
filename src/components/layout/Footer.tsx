@@ -45,14 +45,13 @@ export function Footer({ eventData }: FooterProps) {
           {/* Public Nav */}
           <div>
             <h4 className="text-[10px] uppercase tracking-widest font-bold text-white/50 mb-5">
-              Event & Voting
+              Event & Results
             </h4>
             <ul className="space-y-3 text-sm">
               {[
-                { href: "/vote", label: "Vote for Nominees" },
-                { href: "/results", label: "Live Public Leaderboard" },
+                { href: "/results", label: "Official Winners & Results" },
                 { href: "/tickets", label: "Buy Tickets" },
-                { href: "/my-account", label: "My Account (Votes & Tickets)" },
+                { href: "/my-account", label: "My Account & Tickets" },
                 { href: "/my-tickets", label: "Retrieve Tickets by Email" },
               ].map(({ href, label }) => (
                 <li key={href}>

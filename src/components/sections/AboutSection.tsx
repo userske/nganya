@@ -24,8 +24,8 @@ const highlights = [
     desc: "A full night of sound clashes, fabrication showcases, and category coronations.",
   },
   {
-    title: "Verifiable Voting",
-    desc: "One verified vote per person per category. Direct real-time tallying with zero ballot tampering.",
+    title: "Official Results Posted",
+    desc: "Voting has concluded across all contested categories. Explore the verified 1st, 2nd, and 3rd place winners.",
   },
   {
     title: "Instant Gate Passes",
