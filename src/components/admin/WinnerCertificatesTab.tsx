@@ -221,14 +221,13 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
             <div class="header">
               <div class="crest">${CREST_SVG}</div>
               <div class="kicker">COASTAL NGANYA AWARDS &nbsp;&bull;&nbsp; MOMBASA, KENYA &nbsp;&bull;&nbsp; MMXXVI</div>
-              <h1>CERTIFICATE OF EXCELLENCE</h1>
+              <h1>CERTIFICATE OF RECOGNITION</h1>
               <div class="subtitle-rule">
                 <span></span><em>Honoring Coastal Street Engineering &amp; Culture</em><span></span>
               </div>
             </div>
 
             <div class="center">
-              <div class="presented">THIS DIPLOMA OF DISTINCTION IS PROUDLY CONFERRED UPON</div>
               <div class="winner-name">${cert.nomineeName}</div>
               ${cert.subtitle ? `<div class="winner-sub">${cert.subtitle}</div>` : ""}
 
@@ -760,7 +759,7 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
                       className="text-2xl sm:text-[34px] font-bold uppercase tracking-[0.16em] text-zinc-900"
                       style={{ fontFamily: "'Cinzel', Georgia, serif" }}
                     >
-                      Certificate of Excellence
+                      Certificate of Recognition
                     </h1>
                     <div className="flex items-center justify-center gap-3 mt-1">
                       <span className="w-14 h-px bg-gradient-to-r from-transparent to-[#b8860b]" />
@@ -776,10 +775,6 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
 
                   {/* Center Recipient & Category */}
                   <div className="relative z-10 text-center space-y-2 my-auto py-1">
-                    <p className="text-[9px] sm:text-[10px] uppercase tracking-[0.28em] text-zinc-600 font-bold">
-                      This Diploma of Distinction Is Proudly Conferred Upon
-                    </p>
-
                     <div>
                       <div
                         className="inline-block text-2xl sm:text-[40px] font-extrabold uppercase tracking-wider text-zinc-900 leading-tight border-b border-zinc-200 px-6 pb-1.5"
