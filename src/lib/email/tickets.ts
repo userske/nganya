@@ -1,4 +1,5 @@
 import QRCode from "qrcode";
+import { Resend } from "resend";
 
 interface SendTicketEmailParams {
   buyerName: string;
