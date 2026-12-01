@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect } from "react";
 import QRCode from "qrcode";
-import { Award, Printer, Search, Trophy, X, Eye, Loader2 } from "lucide-react";
+import { Award, Printer, Search, X, Eye, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -26,11 +26,79 @@ interface WinnerCertificatesTabProps {
   nomineeTallies: NomineeTallyItem[];
 }
 
-const RANK_LABELS: Record<1 | 2 | 3, { short: string; formal: string; accent: string }> = {
-  1: { short: "1ST PLACE", formal: "OFFICIAL CATEGORY CHAMPION", accent: "#f59e0b" },
-  2: { short: "2ND PLACE", formal: "FIRST RUNNER-UP", accent: "#cbd5e1" },
-  3: { short: "3RD PLACE", formal: "SECOND RUNNER-UP", accent: "#d97706" },
+const RANK_LABELS: Record<
+  1 | 2 | 3,
+  { short: string; formal: string; bg: string; text: string; border: string }
+> = {
+  1: {
+    short: "1ST PLACE",
+    formal: "OFFICIAL CATEGORY CHAMPION",
+    bg: "linear-gradient(135deg, #b45309 0%, #f59e0b 50%, #d97706 100%)",
+    text: "#111111",
+    border: "#b45309",
+  },
+  2: {
+    short: "2ND PLACE",
+    formal: "FIRST RUNNER-UP",
+    bg: "linear-gradient(135deg, #64748b 0%, #e2e8f0 50%, #94a3b8 100%)",
+    text: "#0f172a",
+    border: "#64748b",
+  },
+  3: {
+    short: "3RD PLACE",
+    formal: "SECOND RUNNER-UP",
+    bg: "linear-gradient(135deg, #78350f 0%, #b45309 50%, #92400e 100%)",
+    text: "#ffffff",
+    border: "#78350f",
+  },
 };
+
+function cleanSubtitle(name: string, subtitle: string | null): string | null {
+  if (!subtitle) return null;
+  const n = name.trim().toLowerCase();
+  const s = subtitle.trim().toLowerCase();
+  if (!s || n.includes(s)) return null;
+  return subtitle.trim();
+}
+
+const CORNER_SVG = (
+  <svg viewBox="0 0 80 80" className="w-full h-full" fill="none">
+    <path d="M4 76V16C4 9.373 9.373 4 16 4H76" stroke="#b45309" strokeWidth="2.5" />
+    <path d="M11 76V20C11 15.029 15.029 11 20 11H76" stroke="#d97706" strokeWidth="1" />
+    <path d="M4 4L24 24M14 4L24 14M4 14L14 24" stroke="#d97706" strokeWidth="1.2" />
+    <circle cx="24" cy="24" r="3" fill="#d97706" />
+    <circle cx="10" cy="10" r="2" fill="#92400e" />
+  </svg>
+);
+
+const GOLD_SEAL_SVG = (
+  <svg viewBox="0 0 120 120" className="w-full h-full" fill="none">
+    <defs>
+      <linearGradient id="sealGold" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#92400e" />
+        <stop offset="40%" stopColor="#f59e0b" />
+        <stop offset="70%" stopColor="#fde68a" />
+        <stop offset="100%" stopColor="#b45309" />
+      </linearGradient>
+    </defs>
+    {/* Ribbons */}
+    <path d="M40 82L30 116L48 106L56 118L58 84" fill="#92400e" />
+    <path d="M80 82L90 116L72 106L64 118L62 84" fill="#b45309" />
+    {/* Scalloped outer ring */}
+    <circle cx="60" cy="54" r="38" fill="url(#sealGold)" stroke="#78350f" strokeWidth="2" />
+    <circle cx="60" cy="54" r="32" fill="#fffbeb" stroke="#b45309" strokeWidth="1.5" strokeDasharray="3 2" />
+    <circle cx="60" cy="54" r="26" fill="url(#sealGold)" />
+    <text x="60" y="48" textAnchor="middle" fill="#111111" fontSize="9" fontWeight="900" fontFamily="serif" letterSpacing="1.5">
+      OFFICIAL
+    </text>
+    <text x="60" y="61" textAnchor="middle" fill="#111111" fontSize="13" fontWeight="900" fontFamily="serif">
+      2026
+    </text>
+    <text x="60" y="71" textAnchor="middle" fill="#451a03" fontSize="6.5" fontWeight="800" fontFamily="sans-serif" letterSpacing="1">
+      VERIFIED
+    </text>
+  </svg>
+);
 
 export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabProps) {
   const [search, setSearch] = useState("");
@@ -70,7 +138,7 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
         winners.push({
           nomineeId: nom.id,
           nomineeName: nom.name,
-          subtitle: nom.subtitle,
+          subtitle: cleanSubtitle(nom.name, nom.subtitle),
           categoryId: nom.category_id,
           categoryName: nom.category_name,
           categoryGroup: nom.category_group,
@@ -113,9 +181,9 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
       for (const item of previewItems) {
         try {
           nextMap[item.nomineeId] = await QRCode.toDataURL(item.verifyUrl, {
-            width: 240,
+            width: 260,
             margin: 1,
-            color: { dark: "#000000", light: "#ffffff" },
+            color: { dark: "#111111", light: "#ffffff" },
             errorCorrectionLevel: "M",
           });
         } catch {
@@ -136,52 +204,64 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
   const handlePrintCertificates = () => {
     if (!previewItems || previewItems.length === 0) return;
 
+    const cornerSvgStr = `<svg viewBox="0 0 80 80" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 76V16C4 9.373 9.373 4 16 4H76" stroke="#b45309" stroke-width="2.5"/><path d="M11 76V20C11 15.029 15.029 11 20 11H76" stroke="#d97706" stroke-width="1"/><path d="M4 4L24 24M14 4L24 14M4 14L14 24" stroke="#d97706" stroke-width="1.2"/><circle cx="24" cy="24" r="3" fill="#d97706"/><circle cx="10" cy="10" r="2" fill="#92400e"/></svg>`;
+    const sealSvgStr = `<svg viewBox="0 0 120 120" width="76" height="76" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="sg" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#92400e"/><stop offset="40%" stop-color="#f59e0b"/><stop offset="70%" stop-color="#fde68a"/><stop offset="100%" stop-color="#b45309"/></linearGradient></defs><path d="M40 82L30 116L48 106L56 118L58 84" fill="#92400e"/><path d="M80 82L90 116L72 106L64 118L62 84" fill="#b45309"/><circle cx="60" cy="54" r="38" fill="url(#sg)" stroke="#78350f" stroke-width="2"/><circle cx="60" cy="54" r="32" fill="#fffbeb" stroke="#b45309" stroke-width="1.5" stroke-dasharray="3 2"/><circle cx="60" cy="54" r="26" fill="url(#sg)"/><text x="60" y="48" text-anchor="middle" fill="#111111" font-size="9" font-weight="900" font-family="Georgia,serif" letter-spacing="1.5">OFFICIAL</text><text x="60" y="61" text-anchor="middle" fill="#111111" font-size="13" font-weight="900" font-family="Georgia,serif">2026</text><text x="60" y="71" text-anchor="middle" fill="#451a03" font-size="6.5" font-weight="800" font-family="sans-serif" letter-spacing="1">VERIFIED</text></svg>`;
+
     const certHtmlPages = previewItems
       .map((cert, idx) => {
         const rankInfo = RANK_LABELS[cert.rank];
         const qrSrc = qrMap[cert.nomineeId] || "";
         const isLast = idx === previewItems.length - 1;
-        const badgeBg =
-          cert.rank === 1 ? "#f59e0b" : cert.rank === 2 ? "#e2e8f0" : "#b45309";
-        const badgeText = cert.rank === 3 ? "#ffffff" : "#000000";
 
         return `
           <div class="cert-sheet${isLast ? "" : " page-break"}">
-            <div class="border-outer"></div>
-            <div class="border-inner"></div>
-            <div class="corner tl"></div>
-            <div class="corner tr"></div>
-            <div class="corner bl"></div>
-            <div class="corner br"></div>
+            <div class="frame-outer"></div>
+            <div class="frame-inner"></div>
+            <div class="corner tl">${cornerSvgStr}</div>
+            <div class="corner tr">${cornerSvgStr}</div>
+            <div class="corner bl">${cornerSvgStr}</div>
+            <div class="corner br">${cornerSvgStr}</div>
+            <div class="watermark">COASTAL NGANYA AWARDS</div>
 
             <div class="header">
-              <div class="pill">COASTAL NGANYA AWARDS &bull; 2026 EDITION</div>
+              <div class="brand-kicker">COASTAL NGANYA AWARDS &bull; MOMBASA, KENYA &bull; 2026 EDITION</div>
               <h1>CERTIFICATE OF ACHIEVEMENT</h1>
-              <div class="divider"></div>
+              <div class="ornament-rule">
+                <span class="rule-line"></span>
+                <span class="rule-diamond">&#9830;</span>
+                <span class="rule-line"></span>
+              </div>
             </div>
 
             <div class="center">
-              <div class="presented">THIS OFFICIAL HONOR IS PROUDLY PRESENTED TO</div>
+              <div class="presented">THIS OFFICIAL AWARD IS PROUDLY PRESENTED TO</div>
               <div class="winner-name">${cert.nomineeName}</div>
               ${cert.subtitle ? `<div class="winner-sub">${cert.subtitle}</div>` : ""}
-              <div class="rank-badge" style="background:${badgeBg};color:${badgeText};">
-                ${rankInfo.short} &bull; ${rankInfo.formal}
+
+              <div class="rank-pill" style="background:${rankInfo.bg};color:${rankInfo.text};border-color:${rankInfo.border};">
+                ${rankInfo.short} &nbsp;&bull;&nbsp; ${rankInfo.formal}
               </div>
-              <div class="recognition">In recognition of outstanding excellence in the category of</div>
+
+              <div class="recognition">For outstanding excellence &amp; public recognition in the category of</div>
               <div class="category-name">${cert.categoryName}</div>
-              <div class="meta-line">Year Participated: 2026 &bull; ${cert.votes.toLocaleString()} Verified Public Votes</div>
+              <div class="meta-line">
+                Edition Year: <strong>2026</strong> &nbsp;&middot;&nbsp; Verified Tally: <strong>${cert.votes.toLocaleString()} Votes</strong>
+              </div>
             </div>
 
             <div class="footer">
               <div class="sig-block">
-                <div class="sig-script">Coastal Nganya Awards Committee</div>
+                <div class="sig-script">Coastal Nganya Committee</div>
                 <div class="sig-line"></div>
-                <div class="sig-label">OFFICIAL ORGANIZING BOARD &bull; MOMBASA</div>
+                <div class="sig-label">ORGANIZING BOARD &bull; MOMBASA</div>
               </div>
 
-              <div class="serial-block">
-                <div>Mamba Village, Mombasa &bull; December 6, 2026</div>
-                <div class="serial-id">ID: ${cert.serial}</div>
+              <div class="seal-center">
+                ${sealSvgStr}
+                <div class="serial-meta">
+                  <div>Mamba Village &bull; Dec 6, 2026</div>
+                  <div class="serial-id">${cert.serial}</div>
+                </div>
               </div>
 
               <div class="qr-block">
@@ -205,10 +285,7 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
   <meta charset="utf-8" />
   <title>Coastal Nganya Awards 2026 — Winner Certificates</title>
   <style>
-    @page {
-      size: A4 landscape;
-      margin: 0;
-    }
+    @page { size: A4 landscape; margin: 0; }
     * {
       box-sizing: border-box;
       -webkit-print-color-adjust: exact !important;
@@ -218,193 +295,200 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
       margin: 0;
       padding: 0;
       background: #ffffff;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
     }
     .cert-sheet {
       position: relative;
       width: 297mm;
       height: 210mm;
       background: #ffffff;
+      background-image: radial-gradient(circle at 50% 45%, #fffdf7 0%, #ffffff 70%);
       color: #111111;
-      padding: 18mm 20mm;
+      padding: 17mm 22mm 14mm;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       overflow: hidden;
     }
-    .page-break {
-      page-break-after: always;
-      break-after: page;
-    }
-    .border-outer {
+    .page-break { page-break-after: always; break-after: page; }
+    .frame-outer {
       position: absolute;
-      inset: 8mm;
-      border: 2.5px solid #d97706;
+      inset: 7mm;
+      border: 2.5px solid #b45309;
       pointer-events: none;
     }
-    .border-inner {
+    .frame-inner {
       position: absolute;
-      inset: 11mm;
-      border: 1px solid #fbbf24;
+      inset: 9.5mm;
+      border: 1px solid #e5b84b;
       pointer-events: none;
     }
     .corner {
       position: absolute;
-      width: 10mm;
-      height: 10mm;
+      width: 18mm;
+      height: 18mm;
       pointer-events: none;
     }
-    .tl { top: 8mm; left: 8mm; border-top: 4px solid #b45309; border-left: 4px solid #b45309; }
-    .tr { top: 8mm; right: 8mm; border-top: 4px solid #b45309; border-right: 4px solid #b45309; }
-    .bl { bottom: 8mm; left: 8mm; border-bottom: 4px solid #b45309; border-left: 4px solid #b45309; }
-    .br { bottom: 8mm; right: 8mm; border-bottom: 4px solid #b45309; border-right: 4px solid #b45309; }
-    .header { text-align: center; padding-top: 2mm; }
-    .pill {
-      display: inline-block;
-      padding: 4px 16px;
-      border-radius: 999px;
-      background: #fef3c7;
-      border: 1px solid #f59e0b;
-      color: #92400e;
-      font-size: 11px;
+    .tl { top: 7mm; left: 7mm; }
+    .tr { top: 7mm; right: 7mm; transform: rotate(90deg); }
+    .bl { bottom: 7mm; left: 7mm; transform: rotate(-90deg); }
+    .br { bottom: 7mm; right: 7mm; transform: rotate(180deg); }
+    .watermark {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: Georgia, serif;
+      font-size: 46px;
+      font-weight: 900;
+      letter-spacing: 0.16em;
+      color: rgba(180, 83, 9, 0.04);
+      transform: rotate(-16deg);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .header { position: relative; z-index: 2; text-align: center; padding-top: 2mm; }
+    .brand-kicker {
+      font-size: 10px;
       font-weight: 800;
-      letter-spacing: 0.22em;
-      margin-bottom: 8px;
+      letter-spacing: 0.28em;
+      color: #92400e;
+      margin-bottom: 6px;
     }
     .header h1 {
       margin: 0;
-      font-size: 32px;
-      font-weight: 900;
-      letter-spacing: 0.14em;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 34px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
       color: #111111;
     }
-    .divider {
-      width: 120px;
-      height: 2px;
-      background: linear-gradient(90deg, transparent, #d97706, transparent);
-      margin: 10px auto 0;
+    .ornament-rule {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 8px;
     }
+    .rule-line {
+      width: 90px;
+      height: 1.5px;
+      background: linear-gradient(90deg, transparent, #b45309, transparent);
+    }
+    .rule-diamond { color: #b45309; font-size: 12px; }
     .center {
+      position: relative;
+      z-index: 2;
       text-align: center;
       margin: auto 0;
-      padding: 6px 0;
     }
     .presented {
-      font-size: 11px;
-      letter-spacing: 0.22em;
+      font-size: 10.5px;
+      letter-spacing: 0.24em;
       color: #525252;
-      font-weight: 600;
-      margin-bottom: 10px;
+      font-weight: 700;
+      margin-bottom: 8px;
     }
     .winner-name {
-      font-size: 44px;
-      font-weight: 900;
-      color: #b45309;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 42px;
+      font-weight: 700;
+      color: #92400e;
       text-transform: uppercase;
-      letter-spacing: -0.01em;
-      line-height: 1.05;
+      letter-spacing: 0.02em;
+      line-height: 1.08;
     }
     .winner-sub {
-      font-size: 13px;
+      font-size: 12px;
       font-family: monospace;
       color: #525252;
-      letter-spacing: 0.16em;
+      letter-spacing: 0.18em;
       text-transform: uppercase;
       margin-top: 4px;
     }
-    .rank-badge {
+    .rank-pill {
       display: inline-block;
-      margin: 14px 0 12px;
-      padding: 6px 20px;
+      margin: 12px 0 12px;
+      padding: 7px 24px;
       border-radius: 999px;
-      font-size: 12px;
+      border: 1.5px solid;
+      font-size: 11.5px;
       font-weight: 900;
-      letter-spacing: 0.12em;
+      letter-spacing: 0.14em;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
     }
     .recognition {
-      font-size: 13px;
+      font-size: 12.5px;
       color: #525252;
+      font-style: italic;
+      font-family: Georgia, serif;
       margin-bottom: 4px;
     }
     .category-name {
       font-size: 24px;
-      font-weight: 800;
+      font-weight: 900;
       color: #111111;
       text-transform: uppercase;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.06em;
     }
     .meta-line {
-      font-size: 12px;
-      font-family: monospace;
-      color: #92400e;
-      font-weight: 700;
+      font-size: 11.5px;
+      color: #525252;
       margin-top: 6px;
     }
+    .meta-line strong { color: #92400e; }
     .footer {
+      position: relative;
+      z-index: 2;
       display: flex;
       align-items: flex-end;
       justify-content: space-between;
       border-top: 1px solid #e5e5e5;
-      padding-top: 10px;
+      padding-top: 8px;
     }
+    .sig-block { width: 200px; }
     .sig-script {
-      font-family: Georgia, serif;
+      font-family: Georgia, "Brush Script MT", serif;
       font-style: italic;
-      font-size: 17px;
-      color: #b45309;
-      margin-bottom: 4px;
+      font-size: 18px;
+      color: #92400e;
+      margin-bottom: 3px;
     }
-    .sig-line {
-      width: 180px;
-      height: 1px;
-      background: #737373;
-      margin-bottom: 4px;
+    .sig-line { width: 185px; height: 1px; background: #404040; margin-bottom: 4px; }
+    .sig-label { font-size: 9px; font-family: monospace; letter-spacing: 0.1em; color: #525252; }
+    .seal-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      margin-bottom: -2px;
     }
-    .sig-label {
-      font-size: 9px;
-      font-family: monospace;
-      letter-spacing: 0.1em;
-      color: #525252;
-    }
-    .serial-block {
+    .serial-meta {
       text-align: center;
-      font-size: 10px;
+      font-size: 9.5px;
       font-family: monospace;
       color: #525252;
-      line-height: 1.5;
+      line-height: 1.35;
     }
-    .serial-id {
-      font-weight: 700;
-      color: #111111;
-    }
+    .serial-id { font-weight: 700; color: #111111; }
     .qr-block {
+      width: 220px;
       display: flex;
       align-items: center;
+      justify-content: flex-end;
       gap: 10px;
     }
     .qr-text { text-align: right; }
-    .qr-title {
-      font-size: 10px;
-      font-weight: 800;
-      color: #b45309;
-      letter-spacing: 0.08em;
-    }
-    .qr-sub {
-      font-size: 9px;
-      font-family: monospace;
-      color: #525252;
-    }
+    .qr-title { font-size: 9.5px; font-weight: 800; color: #92400e; letter-spacing: 0.08em; }
+    .qr-sub { font-size: 8.5px; font-family: monospace; color: #525252; }
     .qr-box {
-      border: 1px solid #d4d4d4;
+      border: 1.5px solid #d97706;
       padding: 4px;
       border-radius: 6px;
       background: #ffffff;
     }
-    .qr-box img {
-      display: block;
-      width: 68px;
-      height: 68px;
-    }
+    .qr-box img { display: block; width: 66px; height: 66px; }
   </style>
 </head>
 <body>${certHtmlPages}</body>
@@ -570,7 +654,7 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
       {previewItems && (
         <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md overflow-y-auto p-4 sm:p-8">
           {/* Modal Toolbar */}
-          <div className="max-w-5xl mx-auto mb-6 flex items-center justify-between gap-4 bg-[#111] border border-white/15 rounded-2xl p-4 print:hidden">
+          <div className="max-w-5xl mx-auto mb-6 flex items-center justify-between gap-4 bg-[#111] border border-white/15 rounded-2xl p-4">
             <div>
               <div className="text-sm font-bold text-white">
                 Certificate Preview ({previewItems.length}{" "}
@@ -609,7 +693,7 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
             </div>
           </div>
 
-          {/* Printable Certificate Sheets (White Background Preview) */}
+          {/* Printable Certificate Sheets (White & Gold Luxury Preview) */}
           <div id="certificate-print-root" className="max-w-5xl mx-auto space-y-8">
             {previewItems.map((cert) => {
               const rankInfo = RANK_LABELS[cert.rank];
@@ -618,110 +702,137 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
               return (
                 <div
                   key={cert.nomineeId}
-                  className="relative w-full aspect-[297/210] bg-white text-neutral-900 p-6 sm:p-10 flex flex-col justify-between overflow-hidden shadow-2xl border border-amber-500/40"
+                  className="relative w-full aspect-[297/210] bg-white text-neutral-900 p-8 sm:p-12 flex flex-col justify-between overflow-hidden shadow-2xl"
+                  style={{
+                    backgroundImage:
+                      "radial-gradient(circle at 50% 45%, #fffdf7 0%, #ffffff 70%)",
+                  }}
                 >
                   {/* Outer & Inner Ornamental Gold Borders */}
-                  <div className="absolute inset-4 border-2 border-amber-600 pointer-events-none" />
-                  <div className="absolute inset-6 border border-amber-400/70 pointer-events-none" />
+                  <div className="absolute inset-4 sm:inset-5 border-[2.5px] border-amber-700 pointer-events-none" />
+                  <div className="absolute inset-6 sm:inset-7 border border-amber-400 pointer-events-none" />
 
-                  {/* Corner Accents */}
-                  <div className="absolute top-4 left-4 w-8 h-8 border-t-4 border-l-4 border-amber-700 pointer-events-none" />
-                  <div className="absolute top-4 right-4 w-8 h-8 border-t-4 border-r-4 border-amber-700 pointer-events-none" />
-                  <div className="absolute bottom-4 left-4 w-8 h-8 border-b-4 border-l-4 border-amber-700 pointer-events-none" />
-                  <div className="absolute bottom-4 right-4 w-8 h-8 border-b-4 border-r-4 border-amber-700 pointer-events-none" />
+                  {/* Corner Filigree SVG */}
+                  <div className="absolute top-4 left-4 sm:top-5 sm:left-5 w-12 h-12 sm:w-16 sm:h-16 pointer-events-none">
+                    {CORNER_SVG}
+                  </div>
+                  <div className="absolute top-4 right-4 sm:top-5 sm:right-5 w-12 h-12 sm:w-16 sm:h-16 rotate-90 pointer-events-none">
+                    {CORNER_SVG}
+                  </div>
+                  <div className="absolute bottom-4 left-4 sm:bottom-5 sm:left-5 w-12 h-12 sm:w-16 sm:h-16 -rotate-90 pointer-events-none">
+                    {CORNER_SVG}
+                  </div>
+                  <div className="absolute bottom-4 right-4 sm:bottom-5 sm:right-5 w-12 h-12 sm:w-16 sm:h-16 rotate-180 pointer-events-none">
+                    {CORNER_SVG}
+                  </div>
+
+                  {/* Subtle Background Watermark */}
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none overflow-hidden">
+                    <span className="font-serif text-3xl sm:text-5xl font-black tracking-[0.18em] text-amber-800/[0.04] -rotate-12 whitespace-nowrap">
+                      COASTAL NGANYA AWARDS
+                    </span>
+                  </div>
 
                   {/* Top Header */}
-                  <div className="relative z-10 text-center pt-3">
-                    <div className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-amber-100 border border-amber-500 text-amber-900 text-[10px] sm:text-xs font-bold uppercase tracking-[0.25em] mb-3">
-                      <Trophy className="w-3.5 h-3.5 text-amber-700" />
-                      Coastal Nganya Awards &bull; 2026 Edition
+                  <div className="relative z-10 text-center pt-2">
+                    <div className="text-[10px] sm:text-xs font-extrabold uppercase tracking-[0.28em] text-amber-800 mb-2">
+                      Coastal Nganya Awards &bull; Mombasa, Kenya &bull; 2026 Edition
                     </div>
-                    <h1 className="text-2xl sm:text-4xl font-black uppercase tracking-[0.14em] text-neutral-900">
+                    <h1 className="font-serif text-2xl sm:text-4xl font-bold uppercase tracking-[0.12em] text-neutral-900">
                       Certificate of Achievement
                     </h1>
-                    <div className="w-32 h-0.5 bg-gradient-to-r from-transparent via-amber-600 to-transparent mx-auto mt-3" />
+                    <div className="flex items-center justify-center gap-3 mt-2.5">
+                      <span className="w-20 h-px bg-gradient-to-r from-transparent to-amber-700" />
+                      <span className="text-amber-700 text-xs">&#9830;</span>
+                      <span className="w-20 h-px bg-gradient-to-l from-transparent to-amber-700" />
+                    </div>
                   </div>
 
                   {/* Center Winner & Category */}
-                  <div className="relative z-10 text-center space-y-3 sm:space-y-4 my-auto py-2">
-                    <p className="text-xs sm:text-sm uppercase tracking-[0.2em] text-neutral-600 font-semibold">
-                      This Official Honor Is Proudly Presented To
+                  <div className="relative z-10 text-center space-y-2.5 sm:space-y-3 my-auto py-2">
+                    <p className="text-[10px] sm:text-xs uppercase tracking-[0.24em] text-neutral-600 font-bold">
+                      This Official Award Is Proudly Presented To
                     </p>
 
                     <div>
-                      <div className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-amber-700 leading-none">
+                      <div className="font-serif text-3xl sm:text-5xl font-bold uppercase tracking-wide text-amber-800 leading-tight">
                         {cert.nomineeName}
                       </div>
                       {cert.subtitle && (
-                        <div className="text-xs sm:text-sm font-mono uppercase tracking-[0.18em] text-neutral-600 mt-1.5">
+                        <div className="text-xs sm:text-sm font-mono uppercase tracking-[0.18em] text-neutral-600 mt-1">
                           {cert.subtitle}
                         </div>
                       )}
                     </div>
 
-                    <div
-                      className={`inline-flex items-center gap-2 px-5 py-1.5 rounded-full text-xs sm:text-sm font-black uppercase tracking-widest shadow-sm ${
-                        cert.rank === 1
-                          ? "bg-amber-400 text-black"
-                          : cert.rank === 2
-                          ? "bg-slate-200 text-black"
-                          : "bg-amber-700 text-white"
-                      }`}
-                    >
-                      {rankInfo.short} &bull; {rankInfo.formal}
+                    <div>
+                      <span
+                        className="inline-block px-6 py-1.5 rounded-full text-xs sm:text-sm font-black uppercase tracking-[0.14em] border shadow-sm"
+                        style={{
+                          background: rankInfo.bg,
+                          color: rankInfo.text,
+                          borderColor: rankInfo.border,
+                        }}
+                      >
+                        {rankInfo.short} &bull; {rankInfo.formal}
+                      </span>
                     </div>
 
-                    <div className="max-w-2xl mx-auto space-y-1">
-                      <p className="text-xs sm:text-sm text-neutral-600">
-                        In recognition of outstanding excellence in the category of
+                    <div className="max-w-2xl mx-auto space-y-1 pt-1">
+                      <p className="font-serif italic text-xs sm:text-sm text-neutral-600">
+                        For outstanding excellence &amp; public recognition in the category of
                       </p>
-                      <div className="text-lg sm:text-2xl font-extrabold uppercase tracking-wide text-neutral-900">
+                      <div className="text-lg sm:text-2xl font-black uppercase tracking-wider text-neutral-900">
                         {cert.categoryName}
                       </div>
-                      <p className="text-[11px] sm:text-xs font-mono text-amber-800 font-bold">
-                        Year Participated: 2026 &bull; {cert.votes.toLocaleString()} Verified Public Votes
+                      <p className="text-[11px] sm:text-xs text-neutral-600 pt-0.5">
+                        Edition Year: <strong className="text-amber-800">2026</strong> &middot; Verified Tally:{" "}
+                        <strong className="text-amber-800">{cert.votes.toLocaleString()} Votes</strong>
                       </p>
                     </div>
                   </div>
 
-                  {/* Bottom Footer: Signature + Event Details + QR Code */}
-                  <div className="relative z-10 flex items-end justify-between gap-6 px-4 pb-2 pt-2 border-t border-neutral-200">
+                  {/* Bottom Footer: Signature + Gold Seal + QR Code */}
+                  <div className="relative z-10 flex items-end justify-between gap-4 px-2 pb-1 pt-2 border-t border-neutral-200">
                     {/* Organizer Signature */}
-                    <div className="text-left space-y-1">
-                      <div className="font-serif italic text-lg sm:text-xl text-amber-700">
-                        Coastal Nganya Awards Committee
+                    <div className="text-left space-y-1 w-48 sm:w-56">
+                      <div className="font-serif italic text-base sm:text-lg text-amber-800">
+                        Coastal Nganya Committee
                       </div>
-                      <div className="w-44 h-px bg-neutral-400" />
-                      <div className="text-[10px] font-mono uppercase tracking-wider text-neutral-600">
-                        Official Organizing Board &bull; Mombasa
+                      <div className="w-40 sm:w-48 h-px bg-neutral-700" />
+                      <div className="text-[9px] font-mono uppercase tracking-wider text-neutral-600">
+                        Organizing Board &bull; Mombasa
                       </div>
                     </div>
 
-                    {/* Center Serial & Venue */}
-                    <div className="hidden sm:block text-center text-[10px] font-mono text-neutral-600 space-y-0.5">
-                      <div>Mamba Village, Mombasa &bull; December 6, 2026</div>
-                      <div className="text-neutral-900 font-bold">ID: {cert.serial}</div>
+                    {/* Center Gold Seal & Serial */}
+                    <div className="flex flex-col items-center shrink-0">
+                      <div className="w-14 h-14 sm:w-20 sm:h-20">{GOLD_SEAL_SVG}</div>
+                      <div className="text-center text-[9px] font-mono text-neutral-600 leading-tight mt-0.5">
+                        <div>Mamba Village &bull; Dec 6, 2026</div>
+                        <div className="text-neutral-900 font-bold">{cert.serial}</div>
+                      </div>
                     </div>
 
                     {/* Scannable QR Code */}
-                    <div className="flex items-center gap-3 shrink-0">
+                    <div className="flex items-center justify-end gap-2.5 w-48 sm:w-56 shrink-0">
                       <div className="text-right hidden sm:block">
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-amber-700">
+                        <div className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800">
                           Scan to Verify
                         </div>
                         <div className="text-[9px] font-mono text-neutral-600">
-                          Category, Position &amp; 2026 Record
+                          Category, Position &amp; 2026
                         </div>
                       </div>
-                      <div className="bg-white border border-neutral-300 p-1.5 rounded-lg shadow-sm">
+                      <div className="bg-white border-2 border-amber-600 p-1 rounded-lg shadow-sm">
                         {qrSrc ? (
                           <img
                             src={qrSrc}
                             alt={`Verify ${cert.nomineeName}`}
-                            className="w-16 h-16 sm:w-20 sm:h-20 block"
+                            className="w-14 h-14 sm:w-16 sm:h-16 block"
                           />
                         ) : (
-                          <div className="w-16 h-16 sm:w-20 sm:h-20 bg-neutral-200" />
+                          <div className="w-14 h-14 sm:w-16 sm:h-16 bg-neutral-200" />
                         )}
                       </div>
                     </div>
