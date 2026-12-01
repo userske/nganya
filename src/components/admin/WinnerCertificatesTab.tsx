@@ -247,7 +247,7 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
 
             <div class="footer">
               <div class="sig-block">
-                <img src="${siteOrigin}/logo-cna.png" alt="Coastal Nganya Awards" class="sig-logo" />
+                <div class="sig-script">Coastal Nganya Board</div>
                 <div class="sig-line"></div>
                 <div class="sig-label">EXECUTIVE COMMITTEE &bull; MOMBASA</div>
               </div>
@@ -472,11 +472,11 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
       padding-top: 6px;
     }
     .sig-block { width: 210px; }
-    .sig-logo {
-      display: block;
-      height: 44px;
-      width: auto;
-      object-fit: contain;
+    .sig-script {
+      font-family: "Great Vibes", Georgia, cursive;
+      font-size: 20px;
+      color: #18181b;
+      line-height: 1;
       margin-bottom: 4px;
     }
     .sig-line { width: 190px; height: 1px; background: #18181b; margin-bottom: 4px; }
@@ -852,13 +852,14 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
 
                   {/* Bottom Ceremonial Footer: Signature + Laurel Gold Seal + QR Verification */}
                   <div className="relative z-10 flex items-end justify-between gap-4 px-2 pt-1">
-                    {/* Committee Logo Stamp */}
+                    {/* Signature */}
                     <div className="text-left w-48 sm:w-56">
-                      <img
-                        src="/logo-cna.png"
-                        alt="Coastal Nganya Awards"
-                        className="h-10 sm:h-12 w-auto object-contain mb-1"
-                      />
+                      <div
+                        className="text-lg sm:text-xl text-zinc-900 leading-none mb-1"
+                        style={{ fontFamily: "'Great Vibes', Georgia, cursive" }}
+                      >
+                        Coastal Nganya Board
+                      </div>
                       <div className="w-40 sm:w-48 h-px bg-zinc-900 mb-1" />
                       <div className="text-[8px] font-bold uppercase tracking-[0.16em] text-zinc-600">
                         Executive Committee &bull; Mombasa
