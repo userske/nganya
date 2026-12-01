@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Scanner } from "@yudiel/react-qr-scanner";
 import { Camera, CheckCircle2, XCircle, Loader2, ShieldCheck, Keyboard, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,9 +21,27 @@ export function DoorScannerClient() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [cameraActive, setCameraActive] = useState(true);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [scannerKey, setScannerKey] = useState(0);
+  const [polyfillReady, setPolyfillReady] = useState(false);
   const [manualCode, setManualCode] = useState("");
   const [scanHistory, setScanHistory] = useState<ScanResult[]>([]);
   const lastScanRef = useRef<{ value: string; time: number }>({ value: "", time: 0 });
+
+  // On iOS / WebKit, native BarcodeDetector often throws "Barcode detection service unavailable".
+  // Clearing it forces @yudiel/react-qr-scanner to use its bundled ZXing WASM detector.
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+      if (isIOS && "BarcodeDetector" in window) {
+        try {
+          (window as any).BarcodeDetector = undefined;
+        } catch {
+          // ignore
+        }
+      }
+      setPolyfillReady(true);
+    }
+  }, []);
 
   const handleScan = async (detectedCodes: any[]) => {
     if (!detectedCodes || detectedCodes.length === 0 || isProcessing) return;
@@ -94,16 +112,33 @@ export function DoorScannerClient() {
         {/* Camera / Visual Viewfinder */}
         <div className="md:col-span-7 space-y-4">
           <div className="relative rounded-3xl overflow-hidden bg-black border-2 border-white/10 shadow-2xl min-h-[340px] flex items-center justify-center">
-            {cameraActive && !cameraError ? (
+            {cameraActive && !cameraError && polyfillReady ? (
               <Scanner
+                key={scannerKey}
                 onScan={handleScan}
                 onError={(error: any) => {
+                  const rawMsg = error?.message || String(error || "");
+                  // If native BarcodeDetector fails, disable it and remount with ZXing WASM fallback
+                  if (
+                    rawMsg.includes("BarcodeDetector") ||
+                    rawMsg.includes("detection service")
+                  ) {
+                    try {
+                      (window as any).BarcodeDetector = undefined;
+                    } catch {
+                      // ignore
+                    }
+                    if (scannerKey < 2) {
+                      setScannerKey((k) => k + 1);
+                      return;
+                    }
+                  }
                   const msg =
                     error?.name === "NotAllowedError"
                       ? "Camera permission denied. Please allow camera access in your browser settings, or use Manual Code Entry below."
                       : error?.name === "NotFoundError"
                       ? "No camera detected on this device. Use Manual Code Entry below."
-                      : error?.message || "Unable to access camera. Try reloading or use Manual Code Entry below.";
+                      : rawMsg || "Unable to access camera. Try reloading or use Manual Code Entry below.";
                   setCameraError(msg);
                 }}
                 constraints={{ facingMode: "environment" }}

@@ -1,6 +1,7 @@
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
-import { createAdminClient } from "@/lib/supabase/server";
+import { VerifyCheckinButton } from "@/components/tickets/VerifyCheckinButton";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { verifySignedQrPayload } from "@/lib/security/ticket-crypto";
 import { CheckCircle2, XCircle, ShieldAlert, Ticket } from "lucide-react";
 import Link from "next/link";
@@ -37,9 +38,37 @@ export default async function VerifyTicketPage({ params }: VerifyPageProps) {
   let verifyStatus: "valid" | "used" | "invalid" | "tampered" | "not_found" = "not_found";
   let ticketRecord: TicketRecord | null = null;
   let qrValid = false;
+  let isStaffOrAdmin = false;
 
   if (ticketCode) {
+    const userClient = await createClient();
+    const {
+      data: { user },
+    } = await userClient.auth.getUser();
     const supabase = await createAdminClient();
+
+    if (user) {
+      const adminEmails = [
+        "info@coastalnganyaawards.com",
+        "usersessionsio@gmail.com",
+        ...(process.env.ADMIN_EMAIL
+          ? process.env.ADMIN_EMAIL.split(",").map((e: string) => e.trim().toLowerCase())
+          : []),
+      ];
+      const email = (user.email || "").toLowerCase().trim();
+      if (adminEmails.includes(email)) {
+        isStaffOrAdmin = true;
+      } else {
+        const { data: prof } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", user.id)
+          .maybeSingle();
+        if (prof?.role === "admin" || prof?.role === "staff") {
+          isStaffOrAdmin = true;
+        }
+      }
+    }
 
     const { data: ticket } = await supabase
       .from("tickets")
@@ -92,7 +121,9 @@ export default async function VerifyTicketPage({ params }: VerifyPageProps) {
 
       <main className="flex-1 max-w-2xl w-full mx-auto px-4 sm:px-6 py-28 flex items-start justify-center">
         {verifyStatus === "not_found" && <NotFoundCard code={ticketCode} />}
-        {verifyStatus === "valid" && ticketRecord && <ValidCard ticket={ticketRecord} />}
+        {verifyStatus === "valid" && ticketRecord && (
+          <ValidCard ticket={ticketRecord} isStaffOrAdmin={isStaffOrAdmin} />
+        )}
         {verifyStatus === "tampered" && ticketRecord && <TamperedCard ticket={ticketRecord} />}
         {verifyStatus === "used" && ticketRecord && <UsedCard ticket={ticketRecord} />}
         {verifyStatus === "invalid" && ticketRecord && <InvalidCard ticket={ticketRecord} />}
@@ -107,7 +138,13 @@ export default async function VerifyTicketPage({ params }: VerifyPageProps) {
    Sub-components
 ─────────────────────────────────────────────── */
 
-function ValidCard({ ticket }: { ticket: TicketRecord }) {
+function ValidCard({
+  ticket,
+  isStaffOrAdmin,
+}: {
+  ticket: TicketRecord;
+  isStaffOrAdmin: boolean;
+}) {
   const issuedDate = new Date(ticket.created_at).toLocaleDateString("en-KE", {
     year: "numeric",
     month: "long",
@@ -156,10 +193,14 @@ function ValidCard({ ticket }: { ticket: TicketRecord }) {
           <InfoRow label="Signature" value="Cryptographically verified" accent />
         </div>
 
-        <div className="rounded-xl bg-emerald-950/30 border border-emerald-800/30 px-5 py-4 text-sm text-emerald-300/80 leading-relaxed">
-          <strong className="text-emerald-300">Gate Staff:</strong> Admit the holder and mark this
-          ticket as <span className="font-mono bg-emerald-950/50 px-1 rounded text-xs">used</span> after scanning.
-        </div>
+        {isStaffOrAdmin ? (
+          <VerifyCheckinButton ticketCode={ticket.ticket_code} />
+        ) : (
+          <div className="rounded-xl bg-emerald-950/30 border border-emerald-800/30 px-5 py-4 text-sm text-emerald-300/80 leading-relaxed">
+            <strong className="text-emerald-300">Gate Staff:</strong> Admit the holder and mark this
+            ticket as <span className="font-mono bg-emerald-950/50 px-1 rounded text-xs">used</span> after scanning.
+          </div>
+        )}
       </div>
     </div>
   );
