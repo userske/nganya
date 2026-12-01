@@ -242,31 +242,37 @@ export function ResultsClientView({ categories, initialCounts, votingClosed = fa
 
         {/* View Controls: Sort & Active Races Toggle */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          {/* Active Races vs All Toggle */}
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setOnlyWithVotes(false)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
-                !onlyWithVotes
-                  ? "bg-amber-400 text-black font-bold shadow-sm"
-                  : "bg-white/5 text-white/60 hover:text-white hover:bg-white/10"
-              }`}
-            >
-              All Categories ({categories.length})
-            </button>
+          {/* Active Races vs All Toggle (hidden once voting is closed so only contested podiums show) */}
+          {!votingClosed ? (
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setOnlyWithVotes(false)}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+                  !onlyWithVotes
+                    ? "bg-amber-400 text-black font-bold shadow-sm"
+                    : "bg-white/5 text-white/60 hover:text-white hover:bg-white/10"
+                }`}
+              >
+                All Categories ({categories.length})
+              </button>
 
-            <button
-              onClick={() => setOnlyWithVotes(true)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
-                onlyWithVotes
-                  ? "bg-amber-400 text-black font-bold shadow-sm"
-                  : "bg-white/5 text-white/60 hover:text-white hover:bg-white/10"
-              }`}
-            >
-              <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-              Active Races Only ({activeCategoriesCount})
-            </button>
-          </div>
+              <button
+                onClick={() => setOnlyWithVotes(true)}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                  onlyWithVotes
+                    ? "bg-amber-400 text-black font-bold shadow-sm"
+                    : "bg-white/5 text-white/60 hover:text-white hover:bg-white/10"
+                }`}
+              >
+                <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+                Active Races Only ({activeCategoriesCount})
+              </button>
+            </div>
+          ) : (
+            <div className="text-xs text-white/50 font-mono">
+              Showing Top 1, 2 &amp; 3 Winners across {activeCategoriesCount} contested categories
+            </div>
+          )}
 
           {/* Sort Switcher */}
           <div className="flex items-center gap-1.5 bg-white/5 border border-white/10 p-1 rounded-xl text-xs">
@@ -356,14 +362,15 @@ export function ResultsClientView({ categories, initialCounts, votingClosed = fa
           {processedCategories.map((category) => {
             const totalCategoryVotes = categoryTotals.get(category.id) ?? 0;
 
-            // Sort nominees by votes descending
+            // Sort nominees by votes descending, tie-break alphabetically
             const sortedNominees = [...category.nominees].sort((a, b) => {
               const votesA = counts[a.id] ?? 0;
               const votesB = counts[b.id] ?? 0;
-              return votesB - votesA;
+              if (votesB !== votesA) return votesB - votesA;
+              return a.name.localeCompare(b.name);
             });
 
-            // When voting is closed, only display 1st, 2nd, and 3rd place winners
+            // When voting is closed, show only the 1st, 2nd, and 3rd place winners (with votes > 0)
             const displayedNominees = votingClosed
               ? sortedNominees.filter((n) => (counts[n.id] ?? 0) > 0).slice(0, 3)
               : sortedNominees;
@@ -410,10 +417,7 @@ export function ResultsClientView({ categories, initialCounts, votingClosed = fa
                     </div>
 
                     <p className="text-xs text-white/50 mt-1">
-                      {votingClosed
-                        ? `Top ${displayedNominees.length} Winners`
-                        : `${category.nominees.length} Nominees`}{" "}
-                      &middot; Total Votes:{" "}
+                      {category.nominees.length} Nominees &middot; Total Votes:{" "}
                       <strong
                         className={`font-mono font-bold ${
                           totalCategoryVotes > 0 ? "text-amber-400 text-sm" : "text-white/40"
