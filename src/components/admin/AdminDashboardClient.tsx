@@ -30,7 +30,9 @@ import {
   Plus,
   RotateCcw,
   Edit3,
+  Award,
 } from "lucide-react";
+import { WinnerCertificatesTab } from "@/components/admin/WinnerCertificatesTab";
 import QRCode from "qrcode";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,7 +54,7 @@ import {
 import { toast } from "sonner";
 import { format } from "date-fns";
 
-export type AdminTab = "overview" | "settings" | "categories" | "tallies" | "tickets" | "security" | "audit";
+export type AdminTab = "overview" | "settings" | "categories" | "tallies" | "certificates" | "tickets" | "security" | "audit";
 
 export interface NomineeTallyItem {
   id: string;
@@ -538,6 +540,7 @@ export function AdminDashboardClient({
     { id: "settings" as AdminTab, label: "Settings", icon: Settings },
     { id: "categories" as AdminTab, label: `Categories (${categoriesList.length})`, icon: Trophy },
     { id: "tallies" as AdminTab, label: `Finalist Tallies (${talliesList.length})`, icon: Vote },
+    { id: "certificates" as AdminTab, label: "Certificates", icon: Award },
     { id: "tickets" as AdminTab, label: `Tickets (${ordersList.length})`, icon: Ticket },
     { id: "security" as AdminTab, label: "Anti-Abuse", icon: ShieldAlert },
     { id: "audit" as AdminTab, label: `Audit (${auditLogs.length})`, icon: History },
@@ -1939,6 +1942,12 @@ export function AdminDashboardClient({
         {/* Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
             TAB 6: AUDIT LOG
         Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â */}
+        {activeTab === "certificates" && (
+          <div role="tabpanel" className="w-full pt-1">
+            <WinnerCertificatesTab nomineeTallies={talliesList} />
+          </div>
+        )}
+
         {activeTab === "audit" && (
           <div role="tabpanel" className="w-full space-y-4 pt-1">
             <div className="rounded-2xl border border-white/10 overflow-hidden bg-[#0d0d0d] overflow-x-auto w-full">
