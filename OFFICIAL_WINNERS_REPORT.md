@@ -70,7 +70,7 @@ Following the official voting deadline on **November 30, 2026 at 23:59:59 EAT**,
 | 50 | Nyali Best Drivers | 21 | **Bakari** (13) | Hamso duba - lilbaby (5) | Majukumu - black muslim (2) |
 | 51 | Best Petrol Station | 716 | **Reem** (411) | Bamburi 1 (issa) (296) | Reem (gas field) (5) |
 | 52 | Best Carwash | 629 | **Bululizo & parking** (396) | Chigunda's car wash & parking (233) | — |
-| 53 | Best Operation Manager | 231 | **swagger** (196) | Mwangala (31) | shabal (2) |
+| 53 | Best Operation Manager | 231 | **Schwagger** (196) | Mwangala (31) | shabal (2) |
 | 54 | Best Route | 144 | **Bamburi kisauni** (90) | Mtwapa (31) | Tudor (7) |
 | 55 | Best Adventure Group Mombasa | 610 | **Coastal adventures** (345) | Bean adventures (252) | Sunset cartels (8) |
 | 56 | Kiembeni Driver | 45 | **Alfan** (34) | Bajey (5) | Mwarabu (5) |
@@ -609,7 +609,7 @@ Following the official voting deadline on **November 30, 2026 at 23:59:59 EAT**,
 
 | Rank | Nominee | Subtitle / Fleet | Votes | Share |
 |:---:|---|---|---:|---:|
-| 1st (Winner) | **swagger** | — | 196 | 84.8% |
+| 1st (Winner) | **Schwagger** | — | 196 | 84.8% |
 | 2nd Place | **Mwangala** | — | 31 | 13.4% |
 | 3rd Place | **shabal** | — | 2 | 0.9% |
 
