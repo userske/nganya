@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { downloadCertificatesPdf } from "@/lib/certificates/pdf-export";
+import { SPECIAL_HONOREES } from "@/lib/certificates/special-honorees";
 import type { NomineeTallyItem } from "./AdminDashboardClient";
 
 export interface WinnerCertificateItem {
@@ -21,6 +22,9 @@ export interface WinnerCertificateItem {
   categoryTotalVotes: number;
   serial: string;
   verifyUrl: string;
+  isSpecial?: boolean;
+  customRankShort?: string;
+  customRankFormal?: string;
 }
 
 interface WinnerCertificatesTabProps {
@@ -102,7 +106,7 @@ const LAUREL_SEAL_SVG = `<svg viewBox="0 0 140 140" width="92" height="92" fill=
 
 export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabProps) {
   const [search, setSearch] = useState("");
-  const [rankFilter, setRankFilter] = useState<"all" | "1" | "2" | "3">("1");
+  const [rankFilter, setRankFilter] = useState<"all" | "1" | "2" | "3" | "special">("1");
   const [previewItems, setPreviewItems] = useState<WinnerCertificateItem[] | null>(null);
   const [qrMap, setQrMap] = useState<Record<string, string>>({});
   const [isGeneratingQr, setIsGeneratingQr] = useState(false);
@@ -152,7 +156,27 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
       });
     }
 
+    for (const sp of SPECIAL_HONOREES) {
+      winners.push({
+        nomineeId: sp.id,
+        nomineeName: sp.nomineeName,
+        subtitle: null,
+        categoryId: "special-awards",
+        categoryName: sp.categoryName,
+        categoryGroup: "Special Categories",
+        rank: 1,
+        votes: 0,
+        categoryTotalVotes: 0,
+        serial: sp.serial,
+        verifyUrl: `${siteOrigin}/certificate/${sp.id}`,
+        isSpecial: true,
+        customRankShort: sp.rankShort,
+        customRankFormal: sp.rankFormal,
+      });
+    }
+
     return winners.sort((a, b) => {
+      if (Boolean(a.isSpecial) !== Boolean(b.isSpecial)) return a.isSpecial ? 1 : -1;
       if (a.categoryName !== b.categoryName) return a.categoryName.localeCompare(b.categoryName);
       return a.rank - b.rank;
     });
@@ -161,7 +185,10 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
   const filteredWinners = useMemo(() => {
     const q = search.trim().toLowerCase();
     return allWinners.filter((w) => {
-      if (rankFilter !== "all" && String(w.rank) !== rankFilter) return false;
+      if (rankFilter === "special" && !w.isSpecial) return false;
+      if (rankFilter !== "all" && rankFilter !== "special") {
+        if (w.isSpecial || String(w.rank) !== rankFilter) return false;
+      }
       if (!q) return true;
       return (
         w.nomineeName.toLowerCase().includes(q) ||
@@ -245,15 +272,19 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
               ${cert.subtitle ? `<div class="winner-sub">${cert.subtitle}</div>` : ""}
 
               <div class="plaque" style="border-color:${rankInfo.accent};">
-                <span class="plaque-rank" style="color:${rankInfo.darkAccent};">${rankInfo.short}</span>
+                <span class="plaque-rank" style="color:${rankInfo.darkAccent};">${cert.customRankShort || rankInfo.short}</span>
                 <span class="plaque-sep">&diams;</span>
-                <span class="plaque-formal">${rankInfo.formal}</span>
+                <span class="plaque-formal">${cert.customRankFormal || rankInfo.formal}</span>
               </div>
 
               <div class="recognition">In official recognition of outstanding achievement in the category of</div>
               <div class="category-name">${cert.categoryName}</div>
               <div class="meta-line">
-                2026 Official Edition &nbsp;&bull;&nbsp; ${cert.votes.toLocaleString()} Verified Public Votes &nbsp;&bull;&nbsp; Mamba Village, Mombasa
+                ${
+                  cert.isSpecial
+                    ? "2026 Official Edition &nbsp;&bull;&nbsp; Special Award Honoring Coastal Nganya Culture &nbsp;&bull;&nbsp; Mamba Village, Mombasa"
+                    : `2026 Official Edition &nbsp;&bull;&nbsp; ${cert.votes.toLocaleString()} Verified Public Votes &nbsp;&bull;&nbsp; Mamba Village, Mombasa`
+                }
               </div>
             </div>
 
@@ -609,7 +640,8 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
             { id: "1", label: "1st Place Champions" },
             { id: "2", label: "2nd Place" },
             { id: "3", label: "3rd Place" },
-            { id: "all", label: `All Podium (${allWinners.length})` },
+            { id: "special", label: `Special (${SPECIAL_HONOREES.length})` },
+            { id: "all", label: `All (${allWinners.length})` },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -653,14 +685,16 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
                   <td className="p-3.5">
                     <Badge
                       className={`text-[10px] font-black uppercase ${
-                        w.rank === 1
+                        w.isSpecial
+                          ? "bg-amber-400/20 text-amber-300 border border-amber-400/40"
+                          : w.rank === 1
                           ? "bg-amber-400 text-black"
                           : w.rank === 2
                           ? "bg-slate-300 text-black"
                           : "bg-amber-700 text-white"
                       }`}
                     >
-                      {RANK_LABELS[w.rank].short}
+                      {w.isSpecial ? "SPECIAL" : RANK_LABELS[w.rank].short}
                     </Badge>
                   </td>
                   <td className="p-3.5 font-sans">
@@ -670,7 +704,9 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
                     )}
                   </td>
                   <td className="p-3.5 text-white/80 font-sans">{w.categoryName}</td>
-                  <td className="p-3.5 text-amber-400 font-bold">{w.votes.toLocaleString()}</td>
+                  <td className="p-3.5 text-amber-400 font-bold">
+                    {w.isSpecial ? "Honorary" : w.votes.toLocaleString()}
+                  </td>
                   <td className="p-3.5 text-white/40 text-[11px]">{w.serial}</td>
                   <td className="p-3.5 text-right">
                     <Button
@@ -852,11 +888,11 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
                             color: rankInfo.darkAccent,
                           }}
                         >
-                          {rankInfo.short}
+                          {cert.customRankShort || rankInfo.short}
                         </span>
                         <span className="text-[#b8860b] text-xs">&diams;</span>
                         <span className="text-[10px] sm:text-[11px] font-bold tracking-[0.2em] text-zinc-800">
-                          {rankInfo.formal}
+                          {cert.customRankFormal || rankInfo.formal}
                         </span>
                       </span>
                     </div>
@@ -875,7 +911,9 @@ export function WinnerCertificatesTab({ nomineeTallies }: WinnerCertificatesTabP
                         {cert.categoryName}
                       </div>
                       <p className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500 mt-1">
-                        2026 Official Edition &bull; {cert.votes.toLocaleString()} Verified Public Votes &bull; Mamba Village, Mombasa
+                        {cert.isSpecial
+                          ? "2026 Official Edition • Special Award Honoring Coastal Nganya Culture • Mamba Village, Mombasa"
+                          : `2026 Official Edition • ${cert.votes.toLocaleString()} Verified Public Votes • Mamba Village, Mombasa`}
                       </p>
                     </div>
                   </div>

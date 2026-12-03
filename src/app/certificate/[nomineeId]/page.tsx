@@ -5,6 +5,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { Button } from "@/components/ui/button";
 import { createAdminClient } from "@/lib/supabase/server";
+import { findSpecialHonoree } from "@/lib/certificates/special-honorees";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,108 @@ const RANK_META: Record<
 
 export default async function CertificateVerifyPage({ params }: CertificateVerifyPageProps) {
   const { nomineeId } = await params;
+
+  const special = findSpecialHonoree(nomineeId);
+  if (special) {
+    return (
+      <div className="min-h-screen bg-black text-white flex flex-col justify-between">
+        <Navbar />
+        <main className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-28 sm:py-32">
+          <div className="rounded-3xl bg-[#0a0a0a] border border-amber-400/50 overflow-hidden shadow-2xl">
+            <div className="bg-gradient-to-r from-amber-950/50 via-[#121008] to-amber-950/50 border-b border-amber-500/25 px-6 sm:px-10 py-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-amber-400/15 border border-amber-400/40 flex items-center justify-center shrink-0">
+                  <Trophy className="w-6 h-6 text-amber-400" />
+                </div>
+                <div>
+                  <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-emerald-400">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Official Verified Award Record
+                  </div>
+                  <h1 className="text-xl sm:text-2xl font-black text-white uppercase tracking-tight mt-0.5">
+                    Coastal Nganya Awards 2026
+                  </h1>
+                </div>
+              </div>
+
+              <span className="px-3.5 py-1.5 rounded-full text-xs font-black uppercase tracking-wider border shrink-0 self-start sm:self-center bg-amber-400 text-black border-amber-300">
+                {special.rankShort} &bull; {special.rankFormal}
+              </span>
+            </div>
+
+            <div className="p-6 sm:p-10 space-y-6">
+              <div className="text-center space-y-2 pb-6 border-b border-white/10">
+                <div className="text-[11px] font-mono uppercase tracking-widest text-white/40">
+                  This Certificate Confirms That
+                </div>
+                <div className="text-3xl sm:text-5xl font-black text-amber-400 tracking-tight uppercase">
+                  {special.nomineeName}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-white/40 mb-1 flex items-center gap-1.5">
+                    <Award className="w-3.5 h-3.5 text-amber-400" />
+                    Special Category
+                  </div>
+                  <div className="text-base font-bold text-white">{special.categoryName}</div>
+                  <div className="text-xs text-white/50 mt-0.5">Special Awards</div>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-white/40 mb-1 flex items-center gap-1.5">
+                    <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                    Distinction
+                  </div>
+                  <div className="text-base font-bold text-amber-400">{special.rankShort}</div>
+                  <div className="text-xs text-white/50 font-mono mt-0.5">{special.rankFormal}</div>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-white/40 mb-1 flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-amber-400" />
+                    Year Participated
+                  </div>
+                  <div className="text-base font-bold text-white">2026 Edition</div>
+                  <div className="text-xs text-white/50 mt-0.5 flex items-center gap-1">
+                    <MapPin className="w-3 h-3" /> Mamba Village, Mombasa
+                  </div>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-white/40 mb-1 flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    Certificate Serial
+                  </div>
+                  <div className="text-sm font-mono font-bold text-white">{special.serial}</div>
+                  <div className="text-xs text-emerald-400 mt-0.5">Authentic &amp; Verified</div>
+                </div>
+              </div>
+
+              <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <Button
+                  asChild
+                  variant="outline"
+                  className="w-full sm:w-auto border-white/20 text-white hover:bg-white/5 rounded-xl"
+                >
+                  <Link href="/results">View All 2026 Winners</Link>
+                </Button>
+                <Button
+                  asChild
+                  className="w-full sm:w-auto bg-amber-400 hover:bg-amber-300 text-black font-bold rounded-xl"
+                >
+                  <Link href="/tickets">Buy Gala Tickets</Link>
+                </Button>
+              </div>
+            </div>
+          </div>
+        </main>
+        <Footer eventData={{ event_name: "Coastal Nganya Awards" }} />
+      </div>
+    );
+  }
+
   const adminClient = await createAdminClient();
 
   const { data: nominee } = await adminClient

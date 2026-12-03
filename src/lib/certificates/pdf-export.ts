@@ -223,27 +223,28 @@ async function renderCertificateToJpegBytes(
   }
 
   // 6. Engraved Rank Plaque
-  const rankText =
-    cert.rank === 1
-      ? "1ST PLACE  ♦  OFFICIAL CATEGORY CHAMPION"
-      : cert.rank === 2
-      ? "2ND PLACE  ♦  FIRST RUNNER-UP"
-      : "3RD PLACE  ♦  SECOND RUNNER-UP";
+  const rankText = cert.isSpecial
+    ? `${cert.customRankShort || "SPECIAL RECOGNITION"}  ♦  ${cert.customRankFormal || "OFFICIAL 2026 HONOREE"}`
+    : cert.rank === 1
+    ? "1ST PLACE  ♦  OFFICIAL CATEGORY CHAMPION"
+    : cert.rank === 2
+    ? "2ND PLACE  ♦  FIRST RUNNER-UP"
+    : "3RD PLACE  ♦  SECOND RUNNER-UP";
   const plaqueColor = cert.rank === 1 ? "#7c5806" : cert.rank === 2 ? "#334155" : "#6b310e";
 
   ctx.fillStyle = "#fffdf5";
-  ctx.fillRect(CANVAS_W / 2 - 430, yCursor - 42, 860, 66);
+  ctx.fillRect(CANVAS_W / 2 - 470, yCursor - 42, 940, 66);
   ctx.strokeStyle = plaqueColor;
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(CANVAS_W / 2 - 430, yCursor - 42);
-  ctx.lineTo(CANVAS_W / 2 + 430, yCursor - 42);
-  ctx.moveTo(CANVAS_W / 2 - 430, yCursor + 24);
-  ctx.lineTo(CANVAS_W / 2 + 430, yCursor + 24);
+  ctx.moveTo(CANVAS_W / 2 - 470, yCursor - 42);
+  ctx.lineTo(CANVAS_W / 2 + 470, yCursor - 42);
+  ctx.moveTo(CANVAS_W / 2 - 470, yCursor + 24);
+  ctx.lineTo(CANVAS_W / 2 + 470, yCursor + 24);
   ctx.stroke();
 
   ctx.fillStyle = plaqueColor;
-  ctx.font = "800 26px Cinzel, Georgia, serif";
+  ctx.font = "800 24px Cinzel, Georgia, serif";
   ctx.fillText(rankText, CANVAS_W / 2, yCursor);
 
   // 7. Category & Year
@@ -262,7 +263,9 @@ async function renderCertificateToJpegBytes(
   ctx.fillStyle = "#71717a";
   ctx.font = "600 21px Montserrat, Arial, sans-serif";
   ctx.fillText(
-    `2026 OFFICIAL EDITION  •  ${cert.votes.toLocaleString()} VERIFIED PUBLIC VOTES  •  MAMBA VILLAGE, MOMBASA`,
+    cert.isSpecial
+      ? "2026 OFFICIAL EDITION  •  SPECIAL AWARD HONORING COASTAL NGANYA CULTURE  •  MAMBA VILLAGE, MOMBASA"
+      : `2026 OFFICIAL EDITION  •  ${cert.votes.toLocaleString()} VERIFIED PUBLIC VOTES  •  MAMBA VILLAGE, MOMBASA`,
     CANVAS_W / 2,
     yCursor + 224
   );
