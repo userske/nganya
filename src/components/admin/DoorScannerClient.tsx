@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
-import { Scanner } from "@yudiel/react-qr-scanner";
+import { useState, useRef, useEffect, type ComponentType } from "react";
 import { Camera, CheckCircle2, XCircle, Loader2, ShieldCheck, Keyboard, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,30 +16,51 @@ interface ScanResult {
 }
 
 export function DoorScannerClient() {
+  const [ScannerComp, setScannerComp] = useState<ComponentType<any> | null>(null);
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [cameraActive, setCameraActive] = useState(true);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [scannerKey, setScannerKey] = useState(0);
-  const [polyfillReady, setPolyfillReady] = useState(false);
   const [manualCode, setManualCode] = useState("");
   const [scanHistory, setScanHistory] = useState<ScanResult[]>([]);
   const lastScanRef = useRef<{ value: string; time: number }>({ value: "", time: 0 });
 
-  // On iOS / WebKit, native BarcodeDetector often throws "Barcode detection service unavailable".
-  // Clearing it forces @yudiel/react-qr-scanner to use its bundled ZXing WASM detector.
+  // Delete native window.BarcodeDetector BEFORE dynamically importing @yudiel/react-qr-scanner
+  // so barcode-detector never caches the broken iOS/Chromium native BarcodeDetector stub
+  // and always uses its bundled zxing-wasm decoder.
   useEffect(() => {
+    let mounted = true;
     if (typeof window !== "undefined") {
-      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
-      if (isIOS && "BarcodeDetector" in window) {
+      try {
+        delete (window as any).BarcodeDetector;
+      } catch {
         try {
-          (window as any).BarcodeDetector = undefined;
+          Object.defineProperty(window, "BarcodeDetector", {
+            value: undefined,
+            writable: true,
+            configurable: true,
+          });
         } catch {
           // ignore
         }
       }
-      setPolyfillReady(true);
+
+      import("@yudiel/react-qr-scanner")
+        .then((mod) => {
+          if (mounted && mod?.Scanner) {
+            setScannerComp(() => mod.Scanner);
+          }
+        })
+        .catch((err) => {
+          if (mounted) {
+            setCameraError(err?.message || "Failed to load QR scanner.");
+          }
+        });
     }
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   const handleScan = async (detectedCodes: any[]) => {
@@ -112,19 +132,18 @@ export function DoorScannerClient() {
         {/* Camera / Visual Viewfinder */}
         <div className="md:col-span-7 space-y-4">
           <div className="relative rounded-3xl overflow-hidden bg-black border-2 border-white/10 shadow-2xl min-h-[340px] flex items-center justify-center">
-            {cameraActive && !cameraError && polyfillReady ? (
-              <Scanner
+            {cameraActive && !cameraError && ScannerComp ? (
+              <ScannerComp
                 key={scannerKey}
                 onScan={handleScan}
                 onError={(error: any) => {
                   const rawMsg = error?.message || String(error || "");
-                  // If native BarcodeDetector fails, disable it and remount with ZXing WASM fallback
                   if (
                     rawMsg.includes("BarcodeDetector") ||
                     rawMsg.includes("detection service")
                   ) {
                     try {
-                      (window as any).BarcodeDetector = undefined;
+                      delete (window as any).BarcodeDetector;
                     } catch {
                       // ignore
                     }
@@ -148,6 +167,11 @@ export function DoorScannerClient() {
                   video: { width: "100%", height: "100%", objectFit: "cover" },
                 }}
               />
+            ) : cameraActive && !cameraError && !ScannerComp ? (
+              <div className="p-8 text-center text-white/50 text-xs font-mono flex items-center gap-2">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Initializing QR Scanner...
+              </div>
             ) : cameraError ? (
               <div className="p-8 text-center text-white/60 max-w-sm space-y-3">
                 <AlertTriangle className="w-10 h-10 mx-auto text-amber-400" />
