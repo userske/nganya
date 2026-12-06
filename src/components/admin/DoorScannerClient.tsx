@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, type ComponentType } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { Camera, CheckCircle2, XCircle, Loader2, ShieldCheck, Keyboard, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,76 +15,57 @@ interface ScanResult {
   tierName?: string;
 }
 
+declare global {
+  interface Window {
+    jsQR?: (
+      data: Uint8ClampedArray,
+      width: number,
+      height: number,
+      options?: { inversionAttempts?: string }
+    ) => { data: string } | null;
+  }
+}
+
+function loadJsQrScript(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (typeof window !== "undefined" && window.jsQR) {
+      resolve();
+      return;
+    }
+    const existing = document.querySelector('script[data-jsqr="1"]') as HTMLScriptElement | null;
+    if (existing) {
+      existing.addEventListener("load", () => resolve());
+      existing.addEventListener("error", () => reject(new Error("Failed to load QR decoder.")));
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js";
+    script.async = true;
+    script.dataset.jsqr = "1";
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error("Failed to load QR decoder script."));
+    document.head.appendChild(script);
+  });
+}
+
 export function DoorScannerClient() {
-  const [ScannerComp, setScannerComp] = useState<ComponentType<any> | null>(null);
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [cameraActive, setCameraActive] = useState(true);
+  const [cameraReady, setCameraReady] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
-  const [scannerKey, setScannerKey] = useState(0);
   const [manualCode, setManualCode] = useState("");
   const [scanHistory, setScanHistory] = useState<ScanResult[]>([]);
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const processingRef = useRef(false);
   const lastScanRef = useRef<{ value: string; time: number }>({ value: "", time: 0 });
 
-  // Delete native window.BarcodeDetector BEFORE dynamically importing @yudiel/react-qr-scanner
-  // so barcode-detector never caches the broken iOS/Chromium native BarcodeDetector stub
-  // and always uses its bundled zxing-wasm decoder.
-  useEffect(() => {
-    let mounted = true;
-    if (typeof window !== "undefined") {
-      // Plain assignment works even when configurable: false; delete removes if configurable.
-      try {
-        (window as any).BarcodeDetector = undefined;
-      } catch {
-        // ignore
-      }
-      try {
-        delete (window as any).BarcodeDetector;
-      } catch {
-        // ignore
-      }
-
-      import("@yudiel/react-qr-scanner")
-        .then((mod) => {
-          if (mounted && mod?.Scanner) {
-            setScannerComp(() => mod.Scanner);
-          }
-        })
-        .catch((err) => {
-          if (mounted) {
-            setCameraError(err?.message || "Failed to load QR scanner.");
-          }
-        });
-    }
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  const handleScan = async (detectedCodes: any[]) => {
-    if (!detectedCodes || detectedCodes.length === 0 || isProcessing) return;
-
-    const rawValue = detectedCodes[0]?.rawValue;
-    if (!rawValue) return;
-
-    // Prevent immediate double-scan of the exact same QR within 3.5 seconds
-    const now = Date.now();
-    if (lastScanRef.current.value === rawValue && now - lastScanRef.current.time < 3500) {
-      return;
-    }
-    lastScanRef.current = { value: rawValue, time: now };
-
-    await processTicketCode(rawValue);
-  };
-
-  const handleManualSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!manualCode || isProcessing) return;
-    await processTicketCode(manualCode);
-    setManualCode("");
-  };
-
-  const processTicketCode = async (code: string) => {
+  const processTicketCode = useCallback(async (code: string) => {
+    if (processingRef.current) return;
+    processingRef.current = true;
     setIsProcessing(true);
     try {
       const res = await processDoorCheckinAction(code);
@@ -106,8 +87,123 @@ export function DoorScannerClient() {
         message: "Network error during check-in validation.",
       });
     } finally {
+      processingRef.current = false;
       setIsProcessing(false);
     }
+  }, []);
+
+  useEffect(() => {
+    if (!cameraActive || cameraError) {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+      setCameraReady(false);
+      return;
+    }
+
+    let cancelled = false;
+    let timerId: ReturnType<typeof setInterval> | null = null;
+
+    const startScanner = async () => {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error("Camera API not available in this browser. Use Manual Code Entry below.");
+        }
+
+        await loadJsQrScript();
+        if (cancelled) return;
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+          },
+          audio: false,
+        });
+
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+
+        streamRef.current = stream;
+        const video = videoRef.current;
+        if (video) {
+          video.srcObject = stream;
+          await video.play();
+          setCameraReady(true);
+        }
+
+        timerId = setInterval(() => {
+          if (cancelled || processingRef.current) return;
+          const v = videoRef.current;
+          const c = canvasRef.current;
+          if (!v || !c || v.readyState < 2 || !window.jsQR) return;
+
+          const vw = v.videoWidth;
+          const vh = v.videoHeight;
+          if (!vw || !vh) return;
+
+          // Downscale slightly for fast pure-JS decoding
+          const targetW = Math.min(640, vw);
+          const targetH = Math.round((vh / vw) * targetW);
+          if (c.width !== targetW || c.height !== targetH) {
+            c.width = targetW;
+            c.height = targetH;
+          }
+
+          const ctx = c.getContext("2d", { willReadFrequently: true });
+          if (!ctx) return;
+
+          ctx.drawImage(v, 0, 0, targetW, targetH);
+          const imageData = ctx.getImageData(0, 0, targetW, targetH);
+          const decoded = window.jsQR(imageData.data, targetW, targetH, {
+            inversionAttempts: "dontInvert",
+          });
+
+          if (decoded?.data) {
+            const rawValue = decoded.data.trim();
+            const now = Date.now();
+            if (
+              rawValue &&
+              !(lastScanRef.current.value === rawValue && now - lastScanRef.current.time < 3500)
+            ) {
+              lastScanRef.current = { value: rawValue, time: now };
+              processTicketCode(rawValue);
+            }
+          }
+        }, 250);
+      } catch (err: any) {
+        if (cancelled) return;
+        const msg =
+          err?.name === "NotAllowedError"
+            ? "Camera permission denied. Please allow camera access in your browser settings, or use Manual Code Entry below."
+            : err?.name === "NotFoundError"
+            ? "No camera detected on this device. Use Manual Code Entry below."
+            : err?.message || "Unable to start camera. Use Manual Code Entry below.";
+        setCameraError(msg);
+      }
+    };
+
+    startScanner();
+
+    return () => {
+      cancelled = true;
+      if (timerId) clearInterval(timerId);
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+    };
+  }, [cameraActive, cameraError, processTicketCode]);
+
+  const handleManualSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!manualCode || isProcessing) return;
+    await processTicketCode(manualCode);
+    setManualCode("");
   };
 
   return (
@@ -115,7 +211,7 @@ export function DoorScannerClient() {
       {/* Header */}
       <div className="text-center max-w-xl mx-auto">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-white/70 text-xs font-semibold uppercase tracking-widest mb-3">
-          Gate Control & Door Scanner
+          Gate Control &amp; Door Scanner
         </div>
         <h1 className="text-3xl font-black text-white uppercase tracking-tight">
           QR Ticket Scanner
@@ -130,46 +226,28 @@ export function DoorScannerClient() {
         {/* Camera / Visual Viewfinder */}
         <div className="md:col-span-7 space-y-4">
           <div className="relative rounded-3xl overflow-hidden bg-black border-2 border-white/10 shadow-2xl min-h-[340px] flex items-center justify-center">
-            {cameraActive && !cameraError && ScannerComp ? (
-              <ScannerComp
-                key={scannerKey}
-                onScan={handleScan}
-                onError={(error: any) => {
-                  const rawMsg = error?.message || String(error || "");
-                  if (
-                    rawMsg.includes("BarcodeDetector") ||
-                    rawMsg.includes("detection service")
-                  ) {
-                    try {
-                      delete (window as any).BarcodeDetector;
-                    } catch {
-                      // ignore
-                    }
-                    if (scannerKey < 2) {
-                      setScannerKey((k) => k + 1);
-                      return;
-                    }
-                  }
-                  const msg =
-                    error?.name === "NotAllowedError"
-                      ? "Camera permission denied. Please allow camera access in your browser settings, or use Manual Code Entry below."
-                      : error?.name === "NotFoundError"
-                      ? "No camera detected on this device. Use Manual Code Entry below."
-                      : rawMsg || "Unable to access camera. Try reloading or use Manual Code Entry below.";
-                  setCameraError(msg);
-                }}
-                constraints={{ facingMode: "environment" }}
-                scanDelay={800}
-                styles={{
-                  container: { width: "100%", height: "100%", minHeight: "340px" },
-                  video: { width: "100%", height: "100%", objectFit: "cover" },
-                }}
-              />
-            ) : cameraActive && !cameraError && !ScannerComp ? (
-              <div className="p-8 text-center text-white/50 text-xs font-mono flex items-center gap-2">
-                <Loader2 className="w-4 h-4 animate-spin" />
-                Initializing QR Scanner...
-              </div>
+            {cameraActive && !cameraError ? (
+              <>
+                <video
+                  ref={videoRef}
+                  playsInline
+                  muted
+                  autoPlay
+                  className="w-full h-[340px] object-cover"
+                />
+                <canvas ref={canvasRef} className="hidden" />
+                {!cameraReady && (
+                  <div className="absolute inset-0 bg-black/80 flex items-center justify-center gap-2 text-white/70 text-xs font-mono">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Starting Camera...
+                  </div>
+                )}
+                {cameraReady && (
+                  <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+                    <div className="w-52 h-52 border-2 border-amber-400/80 rounded-2xl shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
+                  </div>
+                )}
+              </>
             ) : cameraError ? (
               <div className="p-8 text-center text-white/60 max-w-sm space-y-3">
                 <AlertTriangle className="w-10 h-10 mx-auto text-amber-400" />
@@ -206,7 +284,7 @@ export function DoorScannerClient() {
           </div>
 
           <div className="flex items-center justify-between text-xs text-white/50">
-            <span>Camera active & listening</span>
+            <span>{cameraReady ? "Camera active & listening" : "Camera standby"}</span>
             <button
               onClick={() => setCameraActive(!cameraActive)}
               className="text-white underline underline-offset-4 hover:text-white/80 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white rounded"
