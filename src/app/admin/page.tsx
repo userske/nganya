@@ -103,12 +103,12 @@ export default async function AdminPage() {
     .order("sort_order", { ascending: true })
     .limit(2000);
 
-  // 3. Orders — fetch all relevant fields including ticket_tiers name
+  // 3. Orders — fetch ALL orders (avoid 200-row cutoff dropping older confirmed revenue)
   const { data: orders, error: ordersError } = await adminClient
     .from("orders")
     .select("id, order_number, buyer_name, buyer_email, buyer_phone, quantity, total_amount_kes, status, created_at, tier_id, ticket_tiers(name)")
     .order("created_at", { ascending: false })
-    .limit(200);
+    .limit(5000);
 
   if (ordersError) {
     console.error("[Admin] Orders fetch error:", ordersError.message);
@@ -124,7 +124,7 @@ export default async function AdminPage() {
     .from("tickets")
     .select("id, ticket_code, buyer_name, buyer_email, status, checked_in_at, created_at, ticket_tiers(name), orders(order_number)")
     .order("created_at", { ascending: false })
-    .limit(500);
+    .limit(5000);
 
   // 5. Total Votes & Finalist Tallies
   const { data: counts } = await adminClient
