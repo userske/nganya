@@ -2,6 +2,7 @@
 
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { verifySignedQrPayload } from "@/lib/security/ticket-crypto";
+import { resolveAccessLevel } from "@/lib/auth/roles";
 
 export interface CheckinResult {
   success: boolean;
@@ -40,16 +41,7 @@ export async function processDoorCheckinAction(qrRaw: string): Promise<CheckinRe
   }
 
   const adminClient = await createAdminClient();
-
-  const adminEmails = [
-    "info@coastalnganyaawards.com",
-    "usersessionsio@gmail.com",
-    ...(process.env.ADMIN_EMAIL
-      ? process.env.ADMIN_EMAIL.split(",").map((e: string) => e.trim().toLowerCase())
-      : []),
-  ];
   const userEmail = (user.email || "").toLowerCase().trim();
-  const isEmailAdmin = adminEmails.includes(userEmail);
 
   const { data: profile } = await adminClient
     .from("profiles")
@@ -57,7 +49,8 @@ export async function processDoorCheckinAction(qrRaw: string): Promise<CheckinRe
     .eq("id", user.id)
     .maybeSingle();
 
-  if (!isEmailAdmin && (!profile || (profile.role !== "staff" && profile.role !== "admin"))) {
+  const accessLevel = resolveAccessLevel(userEmail, profile?.role);
+  if (accessLevel === "none") {
     return {
       success: false,
       status: "NOT_FOUND",

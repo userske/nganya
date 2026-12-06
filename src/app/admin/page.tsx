@@ -2,6 +2,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { AdminDashboardClient } from "@/components/admin/AdminDashboardClient";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { resolveAccessLevel, type AccessLevel } from "@/lib/auth/roles";
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,20 +21,10 @@ export default async function AdminPage() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const adminEmails = [
-    "info@coastalnganyaawards.com",
-    "usersessionsio@gmail.com",
-    ...(process.env.ADMIN_EMAIL
-      ? process.env.ADMIN_EMAIL.split(",").map((e: string) => e.trim().toLowerCase())
-      : []),
-  ];
-
-  let isAdmin = false;
+  let accessLevel: AccessLevel = "none";
 
   if (user) {
     const userEmail = (user.email || "").toLowerCase().trim();
-    const isEmailAdmin = adminEmails.includes(userEmail);
-
     const adminClient = await createAdminClient();
     const { data: profile } = await adminClient
       .from("profiles")
@@ -41,20 +32,20 @@ export default async function AdminPage() {
       .eq("id", user.id)
       .maybeSingle();
 
-    if (isEmailAdmin || profile?.role === "admin") {
-      isAdmin = true;
+    accessLevel = resolveAccessLevel(userEmail, profile?.role);
 
-      // Auto-heal / persist admin role in DB so any Postgres RPC functions recognize the admin
-      if (profile?.role !== "admin") {
+    if (accessLevel !== "none") {
+      const targetRole = accessLevel === "full_admin" ? "admin" : "staff";
+      if (profile?.role !== targetRole) {
         await adminClient.from("profiles").upsert(
-          { id: user.id, email_normalized: userEmail, role: "admin" },
+          { id: user.id, email_normalized: userEmail, role: targetRole },
           { onConflict: "id" }
         );
       }
     }
   }
 
-  if (!isAdmin) {
+  if (accessLevel === "none") {
     return (
       <div className="min-h-screen bg-black text-white flex flex-col justify-between">
         <Navbar />
@@ -209,22 +200,31 @@ export default async function AdminPage() {
         },
       ];
 
+  const isTicketStaff = accessLevel === "ticket_staff";
+  const sanitizedOrders = (orders || []).map((o) =>
+    isTicketStaff ? { ...o, total_amount_kes: null } : o
+  );
+  const sanitizedTiers = (ticketTiers || []).map((t) =>
+    isTicketStaff ? { ...t, price_kes: null } : t
+  );
+
   return (
     <div className="min-h-screen bg-black text-white flex flex-col">
       <Navbar />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-28 sm:pt-32 pb-20">
         <AdminDashboardClient
-          initialSettings={settings || {}}
-          categories={categories || []}
-          nomineeTallies={nomineeTallies || []}
-          orders={orders || []}
-          ticketTiers={ticketTiers || []}
+          initialSettings={isTicketStaff ? {} : settings || {}}
+          categories={isTicketStaff ? [] : categories || []}
+          nomineeTallies={isTicketStaff ? [] : nomineeTallies || []}
+          orders={sanitizedOrders}
+          ticketTiers={sanitizedTiers}
           issuedTickets={issuedTickets || []}
           promoCodes={promoCodes}
-          suspiciousIps={suspiciousIps}
-          auditLogs={auditLogs || []}
-          totalVotes={totalVotes}
+          suspiciousIps={isTicketStaff ? [] : suspiciousIps}
+          auditLogs={isTicketStaff ? [] : auditLogs || []}
+          totalVotes={isTicketStaff ? 0 : totalVotes}
+          accessLevel={accessLevel}
           adminUser={{
             id: user!.id,
             email: user!.email || "admin",

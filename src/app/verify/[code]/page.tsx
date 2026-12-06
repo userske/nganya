@@ -3,6 +3,7 @@ import { Footer } from "@/components/layout/Footer";
 import { VerifyCheckinButton } from "@/components/tickets/VerifyCheckinButton";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { verifySignedQrPayload } from "@/lib/security/ticket-crypto";
+import { resolveAccessLevel } from "@/lib/auth/roles";
 import { CheckCircle2, XCircle, ShieldAlert, Ticket } from "lucide-react";
 import Link from "next/link";
 
@@ -48,25 +49,15 @@ export default async function VerifyTicketPage({ params }: VerifyPageProps) {
     const supabase = await createAdminClient();
 
     if (user) {
-      const adminEmails = [
-        "info@coastalnganyaawards.com",
-        "usersessionsio@gmail.com",
-        ...(process.env.ADMIN_EMAIL
-          ? process.env.ADMIN_EMAIL.split(",").map((e: string) => e.trim().toLowerCase())
-          : []),
-      ];
       const email = (user.email || "").toLowerCase().trim();
-      if (adminEmails.includes(email)) {
+      const { data: prof } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .maybeSingle();
+      const accessLevel = resolveAccessLevel(email, prof?.role);
+      if (accessLevel === "full_admin" || accessLevel === "ticket_staff") {
         isStaffOrAdmin = true;
-      } else {
-        const { data: prof } = await supabase
-          .from("profiles")
-          .select("role")
-          .eq("id", user.id)
-          .maybeSingle();
-        if (prof?.role === "admin" || prof?.role === "staff") {
-          isStaffOrAdmin = true;
-        }
       }
     }
 

@@ -80,6 +80,7 @@ interface AdminDashboardClientProps {
   suspiciousIps: any[];
   auditLogs: any[];
   totalVotes: number;
+  accessLevel?: "full_admin" | "ticket_staff" | "none";
   adminUser?: {
     id: string;
     email: string;
@@ -97,9 +98,11 @@ export function AdminDashboardClient({
   suspiciousIps,
   auditLogs,
   totalVotes,
+  accessLevel = "full_admin",
   adminUser,
 }: AdminDashboardClientProps) {
-  const [activeTab, setActiveTab] = useState<AdminTab>("overview");
+  const isTicketStaff = accessLevel === "ticket_staff";
+  const [activeTab, setActiveTab] = useState<AdminTab>(isTicketStaff ? "tickets" : "overview");
   const [settings, setSettings] = useState(initialSettings || {});
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [categoriesList, setCategoriesList] = useState(categories || []);
@@ -545,16 +548,18 @@ export function AdminDashboardClient({
     return Array.from(set);
   }, [talliesList]);
 
-  const navTabs = [
-    { id: "overview" as AdminTab, label: "Overview", icon: Activity },
-    { id: "settings" as AdminTab, label: "Settings", icon: Settings },
-    { id: "categories" as AdminTab, label: `Categories (${categoriesList.length})`, icon: Trophy },
-    { id: "tallies" as AdminTab, label: `Finalist Tallies (${talliesList.length})`, icon: Vote },
-    { id: "certificates" as AdminTab, label: "Certificates", icon: Award },
-    { id: "tickets" as AdminTab, label: `Tickets (${ordersList.length})`, icon: Ticket },
-    { id: "security" as AdminTab, label: "Anti-Abuse", icon: ShieldAlert },
-    { id: "audit" as AdminTab, label: `Audit (${auditLogs.length})`, icon: History },
-  ];
+  const navTabs = isTicketStaff
+    ? [{ id: "tickets" as AdminTab, label: `Tickets (${ordersList.length})`, icon: Ticket }]
+    : [
+        { id: "overview" as AdminTab, label: "Overview", icon: Activity },
+        { id: "settings" as AdminTab, label: "Settings", icon: Settings },
+        { id: "categories" as AdminTab, label: `Categories (${categoriesList.length})`, icon: Trophy },
+        { id: "tallies" as AdminTab, label: `Finalist Tallies (${talliesList.length})`, icon: Vote },
+        { id: "certificates" as AdminTab, label: "Certificates", icon: Award },
+        { id: "tickets" as AdminTab, label: `Tickets (${ordersList.length})`, icon: Ticket },
+        { id: "security" as AdminTab, label: "Anti-Abuse", icon: ShieldAlert },
+        { id: "audit" as AdminTab, label: `Audit (${auditLogs.length})`, icon: History },
+      ];
 
   return (
     <div className="space-y-8 w-full">
@@ -619,7 +624,8 @@ export function AdminDashboardClient({
           </div>
         </div>
 
-        {/* Key Executive Metrics Bar */}
+        {/* Key Executive Metrics Bar (hidden for ticket_staff so revenue is private) */}
+        {!isTicketStaff && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 pt-6">
           {/* 1. Verified Votes */}
           <div className="p-4 sm:p-5 rounded-2xl bg-white/[0.02] border border-white/5">
@@ -691,6 +697,7 @@ export function AdminDashboardClient({
             </div>
           </div>
         </div>
+        )}
       </div>
 
       {/* Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
@@ -1499,7 +1506,7 @@ export function AdminDashboardClient({
                 >
                   {(ticketTiers || []).map((t) => (
                     <option key={t.id} value={t.id} className="bg-black text-white">
-                      {t.name} (KES {Number(t.price_kes).toLocaleString()})
+                      {isTicketStaff ? t.name : `${t.name} (KES ${Number(t.price_kes).toLocaleString()})`}
                     </option>
                   ))}
                 </select>
@@ -1597,7 +1604,8 @@ export function AdminDashboardClient({
               </div>
             </div>
 
-            {/* Promo Codes Tracking & Creation */}
+            {/* Promo Codes Tracking & Creation (full_admin only) */}
+            {!isTicketStaff && (
             <div className="p-4 sm:p-5 rounded-2xl border border-white/10 bg-[#0d0d0d] space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -1724,6 +1732,7 @@ export function AdminDashboardClient({
                 })}
               </div>
             </div>
+            )}
 
             {/* Orders Table */}
             <div className="rounded-2xl border border-white/10 overflow-hidden bg-[#0d0d0d] overflow-x-auto w-full">
@@ -1734,7 +1743,7 @@ export function AdminDashboardClient({
                     <th className="p-3.5">Buyer</th>
                     <th className="p-3.5">Contact</th>
                     <th className="p-3.5">Tier</th>
-                    <th className="p-3.5">Amount</th>
+                    <th className="p-3.5">{isTicketStaff ? "Qty" : "Amount"}</th>
                     <th className="p-3.5">Status</th>
                     <th className="p-3.5">Date</th>
                     <th className="p-3.5 text-right">Action</th>
@@ -1762,10 +1771,12 @@ export function AdminDashboardClient({
                           {(o as any).ticket_tiers?.name || "Regular"}
                         </td>
                         <td className="p-3.5">
-                          <span className="font-bold text-amber-400">
-                            KES {Number(o.total_amount_kes).toLocaleString()}
-                          </span>
-                          <span className="text-white/40 ml-1 text-[11px]">
+                          {!isTicketStaff && (
+                            <span className="font-bold text-amber-400 mr-1">
+                              KES {Number(o.total_amount_kes).toLocaleString()}
+                            </span>
+                          )}
+                          <span className="text-white/70 text-[11px]">
                             ({o.quantity}x)
                           </span>
                         </td>

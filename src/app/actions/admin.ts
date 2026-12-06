@@ -2,8 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { resolveAccessLevel, type AccessLevel } from "@/lib/auth/roles";
 
-async function verifyAdminRole() {
+async function verifyAdminRole(allowTicketStaff = false) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -13,16 +14,7 @@ async function verifyAdminRole() {
     throw new Error("UNAUTHORIZED: Not logged in");
   }
 
-  const adminEmails = [
-    "info@coastalnganyaawards.com",
-    "usersessionsio@gmail.com",
-    ...(process.env.ADMIN_EMAIL
-      ? process.env.ADMIN_EMAIL.split(",").map((e: string) => e.trim().toLowerCase())
-      : []),
-  ];
   const userEmail = (user.email || "").toLowerCase().trim();
-  const isEmailAdmin = adminEmails.includes(userEmail);
-
   const adminClient = await createAdminClient();
   const { data: profile } = await adminClient
     .from("profiles")
@@ -30,19 +22,21 @@ async function verifyAdminRole() {
     .eq("id", user.id)
     .maybeSingle();
 
-  if (!isEmailAdmin && profile?.role !== "admin") {
+  const accessLevel: AccessLevel = resolveAccessLevel(userEmail, profile?.role);
+
+  if (accessLevel === "none" || (!allowTicketStaff && accessLevel !== "full_admin")) {
     throw new Error("FORBIDDEN: Admin role required");
   }
 
-  // Ensure role is admin in DB so any direct database RPC policies pass
-  if (isEmailAdmin && profile?.role !== "admin") {
+  const targetRole = accessLevel === "full_admin" ? "admin" : "staff";
+  if (profile?.role !== targetRole) {
     await adminClient.from("profiles").upsert(
-      { id: user.id, email_normalized: userEmail, role: "admin" },
+      { id: user.id, email_normalized: userEmail, role: targetRole },
       { onConflict: "id" }
     );
   }
 
-  return user;
+  return Object.assign(user, { accessLevel });
 }
 
 export async function updateEventSettingsAction(formData: {
@@ -309,10 +303,8 @@ export async function resendOrderTicketsAction(orderNumber: string): Promise<{
   ticketCount?: number;
   error?: string;
 }> {
-  const adminUser = await verifyAdminRole();
+  const adminUser = await verifyAdminRole(true);
   const adminClient = await createAdminClient();
-
-  // Fetch the order
   const { data: order, error: orderErr } = await adminClient
     .from("orders")
     .select("id, order_number, buyer_name, buyer_email, status, ticket_tiers(name)")
@@ -387,10 +379,8 @@ export async function resendAllConfirmedTicketsAction(): Promise<{
   failedCount: number;
   errors?: string[];
 }> {
-  const adminUser = await verifyAdminRole();
+  const adminUser = await verifyAdminRole(true);
   const adminClient = await createAdminClient();
-
-  // Fetch all confirmed orders
   const { data: confirmedOrders, error: ordersErr } = await adminClient
     .from("orders")
     .select("id, order_number, buyer_name, buyer_email, status, ticket_tiers(name)")
@@ -478,7 +468,7 @@ export async function resendAllConfirmedTicketsAction(): Promise<{
  * Manually query Paystack for an order and trigger fulfillment if paid
  */
 export async function syncPaystackOrderAction(orderNumber: string) {
-  const adminUser = await verifyAdminRole();
+  const adminUser = await verifyAdminRole(true);
   const { fulfillOrder } = await import("@/lib/payments/fulfillment");
 
   const result = await fulfillOrder({
@@ -513,7 +503,7 @@ export async function getAdminOrderTicketsAction(orderNumber: string): Promise<{
   tickets?: any[];
   error?: string;
 }> {
-  await verifyAdminRole();
+  const adminUser = await verifyAdminRole(true);
   const adminClient = await createAdminClient();
 
   const { data: order, error: orderErr } = await adminClient
@@ -535,7 +525,18 @@ export async function getAdminOrderTicketsAction(orderNumber: string): Promise<{
     return { success: false, error: ticketsErr.message };
   }
 
-  return { success: true, order, tickets: tickets || [] };
+  const sanitizedOrder =
+    adminUser.accessLevel === "ticket_staff"
+      ? {
+          ...order,
+          total_amount_kes: null,
+          ticket_tiers: order.ticket_tiers
+            ? { ...(order.ticket_tiers as any), price_kes: null }
+            : null,
+        }
+      : order;
+
+  return { success: true, order: sanitizedOrder, tickets: tickets || [] };
 }
 
 /**
@@ -768,7 +769,7 @@ export async function issueManualTicketsAction(input: {
   emailSent?: boolean;
   error?: string;
 }> {
-  const adminUser = await verifyAdminRole();
+  const adminUser = await verifyAdminRole(true);
   const adminClient = await createAdminClient();
 
   const buyerName = (input.buyerName || "").trim();

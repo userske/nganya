@@ -2,6 +2,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { DoorScannerClient } from "@/components/admin/DoorScannerClient";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { resolveAccessLevel } from "@/lib/auth/roles";
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,20 +21,10 @@ export default async function AdminScanPage() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const adminEmails = [
-    "info@coastalnganyaawards.com",
-    "usersessionsio@gmail.com",
-    ...(process.env.ADMIN_EMAIL
-      ? process.env.ADMIN_EMAIL.split(",").map((e: string) => e.trim().toLowerCase())
-      : []),
-  ];
-
   let isAuthorized = false;
 
   if (user) {
     const userEmail = (user.email || "").toLowerCase().trim();
-    const isEmailAdmin = adminEmails.includes(userEmail);
-
     const adminClient = await createAdminClient();
     const { data: profile } = await adminClient
       .from("profiles")
@@ -41,12 +32,14 @@ export default async function AdminScanPage() {
       .eq("id", user.id)
       .maybeSingle();
 
-    if (isEmailAdmin || profile?.role === "admin" || profile?.role === "staff") {
+    const accessLevel = resolveAccessLevel(userEmail, profile?.role);
+    if (accessLevel === "full_admin" || accessLevel === "ticket_staff") {
       isAuthorized = true;
 
-      if (isEmailAdmin && profile?.role !== "admin") {
+      const targetRole = accessLevel === "full_admin" ? "admin" : "staff";
+      if (profile?.role !== targetRole) {
         await adminClient.from("profiles").upsert(
-          { id: user.id, email_normalized: userEmail, role: "admin" },
+          { id: user.id, email_normalized: userEmail, role: targetRole },
           { onConflict: "id" }
         );
       }
