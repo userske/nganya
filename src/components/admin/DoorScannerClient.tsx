@@ -32,15 +32,16 @@ export function DoorScannerClient() {
   useEffect(() => {
     let mounted = true;
     if (typeof window !== "undefined") {
+      // Shadow Window.prototype.BarcodeDetector so barcode-detector uses zxing-wasm
       try {
-        delete (window as any).BarcodeDetector;
+        Object.defineProperty(window, "BarcodeDetector", {
+          value: undefined,
+          writable: true,
+          configurable: true,
+        });
       } catch {
         try {
-          Object.defineProperty(window, "BarcodeDetector", {
-            value: undefined,
-            writable: true,
-            configurable: true,
-          });
+          delete (window as any).BarcodeDetector;
         } catch {
           // ignore
         }
