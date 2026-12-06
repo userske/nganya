@@ -32,19 +32,16 @@ export function DoorScannerClient() {
   useEffect(() => {
     let mounted = true;
     if (typeof window !== "undefined") {
-      // Shadow Window.prototype.BarcodeDetector so barcode-detector uses zxing-wasm
+      // Plain assignment works even when configurable: false; delete removes if configurable.
       try {
-        Object.defineProperty(window, "BarcodeDetector", {
-          value: undefined,
-          writable: true,
-          configurable: true,
-        });
+        (window as any).BarcodeDetector = undefined;
       } catch {
-        try {
-          delete (window as any).BarcodeDetector;
-        } catch {
-          // ignore
-        }
+        // ignore
+      }
+      try {
+        delete (window as any).BarcodeDetector;
+      } catch {
+        // ignore
       }
 
       import("@yudiel/react-qr-scanner")
